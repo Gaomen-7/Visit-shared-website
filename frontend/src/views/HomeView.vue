@@ -18,6 +18,7 @@ function logout() {
     <header class="header">
       <router-link to="/" class="brand">旅游攻略分享网站</router-link>
       <nav class="nav">
+        <router-link to="/articles">攻略广场</router-link>
         <template v-if="auth.isLoggedIn">
           <span class="hello">你好，{{ displayName }}</span>
           <router-link to="/user/profile">个人中心</router-link>
@@ -33,13 +34,16 @@ function logout() {
 
     <main class="hero">
       <h1>发现下一段旅程</h1>
-      <p>注册后即可维护个人资料与头像，并随着模块推进发布自己的旅行攻略。</p>
+      <p>浏览站内真实攻略，按最新或最热排序，按目的地、标签与预算筛选。</p>
       <div class="actions">
+        <router-link to="/articles">
+          <el-button type="primary" size="large">浏览攻略</el-button>
+        </router-link>
         <router-link v-if="!auth.isLoggedIn" to="/login">
-          <el-button type="primary" size="large">登录 / 注册</el-button>
+          <el-button size="large">登录 / 注册</el-button>
         </router-link>
         <router-link v-else to="/user/profile">
-          <el-button type="primary" size="large">进入个人中心</el-button>
+          <el-button size="large">进入个人中心</el-button>
         </router-link>
       </div>
     </main>
@@ -95,6 +99,9 @@ function logout() {
 }
 .actions {
   margin-top: 32px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
 }
 .actions a {
   text-decoration: none;

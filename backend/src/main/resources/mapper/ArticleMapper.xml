@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.article.mapper.ArticleMapper">
+
+    <!--
+      前台可见条件（唯一事实源）：
+        status = 通过（值由 ArticleVisibility.APPROVED 经 approvedStatus 参数传入）
+        deleted = 0（逻辑删除旗标，独立于 status）
+      列表与详情读路径全部复用这一片段，任何路径不得内联第二份条件。
+    -->
+    <sql id="frontVisible">
+        a.status = #{approvedStatus} AND a.deleted = 0
+    </sql>
+
+    <select id="selectCardPage" resultType="com.travelshare.article.vo.ArticleCardVO">
+        SELECT a.id            AS id,
+               a.title         AS title,
+               a.cover_img     AS coverImg,
+               u.nickname      AS authorNickname,
+               a.view_count    AS viewCount,
+               a.like_count    AS likeCount,
+               a.collect_count AS collectCount,
+               a.comment_count AS commentCount,
+               a.days          AS days,
+               a.cost          AS cost,
+               a.create_time   AS createTime
+        FROM article a
+        INNER JOIN user u ON u.id = a.user_id
+        WHERE <include refid="frontVisible"/>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR a.content_text LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.destinationId != null">
+            AND a.destination_id = #{q.destinationId}
+        </if>
+        <if test="q.tagId != null">
+            AND EXISTS (
+                SELECT 1 FROM article_tag atg
+                WHERE atg.article_id = a.id AND atg.tag_id = #{q.tagId}
+            )
+        </if>
+        <if test="q.costMin != null">
+            AND a.cost &gt;= #{q.costMin}
+        </if>
+        <if test="q.costMax != null">
+            AND a.cost &lt;= #{q.costMax}
+        </if>
+        <choose>
+            <when test="q.sort == 'hot'">
+                ORDER BY (a.like_count + a.collect_count) DESC, a.view_count DESC, a.id DESC
+            </when>
+            <otherwise>
+                ORDER BY a.create_time DESC, a.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectVisibleById" resultType="com.travelshare.article.entity.Article">
+        SELECT a.*
+        FROM article a
+        WHERE a.id = #{id} AND <include refid="frontVisible"/>
+    </select>
+
+    <update id="incrementViewCount">
+        UPDATE article SET view_count = view_count + 1 WHERE id = #{id}
+    </update>
+</mapper>

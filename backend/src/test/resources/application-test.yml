@@ -5,6 +5,8 @@ spring:
   sql:
     init:
       mode: always
+      # 脚本文件是 UTF-8；不显式指定时 Spring 会按平台默认字符集（中文 Windows 上是 GBK）读取，中文种子会变乱码。
+      encoding: UTF-8
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/seed.sql
 

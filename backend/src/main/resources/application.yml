@@ -17,6 +17,9 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+    generator:
+      # 非 ASCII 字符统一转成 \uXXXX 转义，避免客户端按平台默认字符集解码 JSON 时出现乱码。
+      escape-non-ascii: true
 
 mybatis-plus:
   configuration:

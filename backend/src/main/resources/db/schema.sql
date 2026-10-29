@@ -1,4 +1,4 @@
--- 认证与账号模块建表脚本（单一事实源：开发库与测试库执行同一份）
+-- P0 建表脚本（单一事实源：开发库与测试库执行同一份；按模块增量追加）
 -- 库：travel_share / travel_share_test，字符集 utf8mb4，排序规则 utf8mb4_unicode_ci
 -- 注意：username 唯一性不区分大小写依赖 utf8mb4_unicode_ci 的自然行为，不额外写 LOWER() 查重。
 
@@ -17,3 +17,61 @@ CREATE TABLE IF NOT EXISTS `user` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_username` (`username`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户表';
+
+-- ---------------------------------------------------------------------------
+-- 攻略读路径模块（article-read）：article / tag / article_tag / destination
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `destination` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`        VARCHAR(50)     NOT NULL COMMENT '目的地名称',
+    `cover_img`   VARCHAR(255)    DEFAULT NULL COMMENT '封面相对 URL',
+    `intro`       VARCHAR(500)    DEFAULT NULL COMMENT '简介',
+    `sort`        INT             NOT NULL DEFAULT 0 COMMENT '选项列表排序值，升序',
+    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除旗标',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_destination_sort` (`sort`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '目的地表';
+
+CREATE TABLE IF NOT EXISTS `tag` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`        VARCHAR(30)     NOT NULL COMMENT '标签名称',
+    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除旗标',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_tag_name` (`name`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '标签表';
+
+CREATE TABLE IF NOT EXISTS `article` (
+    `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`       BIGINT UNSIGNED NOT NULL COMMENT '作者',
+    `destination_id` BIGINT UNSIGNED DEFAULT NULL COMMENT '目的地（草稿可空）',
+    `title`         VARCHAR(50)     NOT NULL COMMENT '标题',
+    `content`       LONGTEXT        NOT NULL COMMENT '富文本正文（写入时经 jsoup 白名单过滤）',
+    `content_text`  LONGTEXT        NOT NULL COMMENT '纯文本副本（与 content 同趟抽出，搜索只用它）',
+    `cover_img`     VARCHAR(255)    DEFAULT NULL COMMENT '封面相对 URL，缺失为 NULL',
+    `days`          INT             DEFAULT NULL COMMENT '行程天数',
+    `cost`          INT             DEFAULT NULL COMMENT '人均花费（元）',
+    `view_count`    INT             NOT NULL DEFAULT 0 COMMENT '浏览量',
+    `like_count`    INT             NOT NULL DEFAULT 0 COMMENT '点赞数（冗余计数）',
+    `collect_count` INT             NOT NULL DEFAULT 0 COMMENT '收藏数（冗余计数）',
+    `comment_count` INT             NOT NULL DEFAULT 0 COMMENT '评论数（冗余计数）',
+    `status`        TINYINT         NOT NULL DEFAULT 0 COMMENT '0 草稿 / 1 待审 / 2 通过 / 3 驳回 / 4 下架',
+    `reject_reason` VARCHAR(255)    DEFAULT NULL COMMENT '驳回/下架理由（理由留痕）',
+    `deleted`       TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除旗标，独立于 status',
+    `create_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
+    `update_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_article_destination` (`destination_id`),
+    KEY `idx_article_status` (`status`),
+    KEY `idx_article_create_time` (`create_time`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '攻略表';
+
+-- 关联行无逻辑删除语义：随攻略保存整体重建（删旧插新），标签逻辑删后历史行留库。
+CREATE TABLE IF NOT EXISTS `article_tag` (
+    `article_id` BIGINT UNSIGNED NOT NULL COMMENT '攻略',
+    `tag_id`     BIGINT UNSIGNED NOT NULL COMMENT '标签',
+    PRIMARY KEY (`article_id`, `tag_id`),
+    KEY `idx_article_tag_tag` (`tag_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '攻略-标签关联表';

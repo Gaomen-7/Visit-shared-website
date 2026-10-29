@@ -99,7 +99,8 @@ public class JwtInterceptor implements HandlerInterceptor {
         if (path.startsWith("/api/auth/")) {
             return true;
         }
-        if (path.startsWith("/api/destination/") || path.startsWith("/api/home/")) {
+        if (path.startsWith("/api/destination/") || path.startsWith("/api/home/")
+                || path.startsWith("/api/tag/")) {
             return true;
         }
         // /api/article 读路径公开、写路径需登录；对应模块尚未实施，规则先按前缀配好。

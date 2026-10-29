@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="攻略封面占位图">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dbeafe" />
+      <stop offset="100%" stop-color="#eff6ff" />
+    </linearGradient>
+    <linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#93c5fd" />
+      <stop offset="100%" stop-color="#bfdbfe" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky)" />
+  <circle cx="620" cy="120" r="56" fill="#fde68a" />
+  <path d="M0 360 L180 220 L300 320 L430 190 L620 360 Z" fill="url(#mountain)" />
+  <path d="M220 360 L360 250 L470 330 L600 240 L800 360 Z" fill="#60a5fa" opacity="0.55" />
+  <rect y="360" width="800" height="90" fill="#e0f2fe" />
+  <text x="400" y="415" text-anchor="middle" font-family="'Microsoft YaHei', sans-serif" font-size="26" fill="#64748b">
+    旅行攻略
+  </text>
+</svg>

@@ -41,8 +41,16 @@ public abstract class IntegrationTestBase {
     @Autowired
     protected ObjectMapper objectMapper;
 
+    /**
+     * 每个测试前清掉测试侧产生的数据，保留可复用的基础种子（admin、目的地、标签）。
+     *
+     * <p>种子攻略依赖种子作者用户，而作者用户与其他测试用户同属 USER 角色、无法按角色区分；
+     * 因此攻略与关联行一并清空，测试用自己的夹具造数——这样列表/排序/分页断言不会被种子条数干扰。
+     */
     @BeforeEach
-    void resetRegisteredUsers() {
+    void resetTestData() {
+        jdbc.update("DELETE FROM article_tag");
+        jdbc.update("DELETE FROM article");
         jdbc.update("DELETE FROM user WHERE role <> 'ADMIN'");
         // 默认的 HttpURLConnection 在「流式 multipart + 401」时抛 HttpRetryException，换成 Apache HttpClient。
         rest.getRestTemplate().setRequestFactory(new HttpComponentsClientHttpRequestFactory());
