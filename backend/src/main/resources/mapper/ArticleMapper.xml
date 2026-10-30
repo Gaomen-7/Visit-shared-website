@@ -66,4 +66,89 @@
     <update id="incrementViewCount">
         UPDATE article SET view_count = view_count + 1 WHERE id = #{id}
     </update>
+
+    <select id="selectMinePage" resultType="com.travelshare.article.vo.MyArticleCardVO">
+        SELECT a.id            AS id,
+               a.title         AS title,
+               a.cover_img     AS coverImg,
+               a.status        AS status,
+               a.reject_reason AS rejectReason,
+               a.update_time   AS updateTime,
+               a.view_count    AS viewCount,
+               a.like_count    AS likeCount,
+               a.collect_count AS collectCount,
+               a.comment_count AS commentCount
+        FROM article a
+        WHERE a.user_id = #{userId}
+          AND a.deleted = 0
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        ORDER BY a.update_time DESC, a.id DESC
+    </select>
+
+    <select id="selectAdminPage" resultType="com.travelshare.article.vo.AdminArticleCardVO">
+        SELECT a.id            AS id,
+               a.title         AS title,
+               a.cover_img     AS coverImg,
+               a.user_id       AS authorId,
+               u.nickname      AS authorNickname,
+               d.name          AS destinationName,
+               a.status        AS status,
+               a.reject_reason AS rejectReason,
+               a.days          AS days,
+               a.cost          AS cost,
+               a.view_count    AS viewCount,
+               a.like_count    AS likeCount,
+               a.collect_count AS collectCount,
+               a.comment_count AS commentCount,
+               a.create_time   AS createTime,
+               a.update_time   AS updateTime
+        FROM article a
+        INNER JOIN user u ON u.id = a.user_id
+        LEFT JOIN destination d ON d.id = a.destination_id
+        WHERE a.deleted = 0
+        <choose>
+            <when test="status != null">
+                AND a.status = #{status}
+            </when>
+            <otherwise>
+                <!-- 审核工作台只处理三态：待审 / 通过 / 下架（草稿与驳回不进后台列表）。 -->
+                AND a.status IN (1, 2, 4)
+            </otherwise>
+        </choose>
+        ORDER BY a.update_time DESC, a.id DESC
+    </select>
+
+    <update id="updateContent">
+        UPDATE article
+        SET title          = #{article.title},
+            destination_id = #{article.destinationId},
+            content        = #{article.content},
+            content_text   = #{article.contentText},
+            cover_img      = #{article.coverImg},
+            days           = #{article.days},
+            cost           = #{article.cost},
+            update_time    = NOW()
+        WHERE id = #{article.id}
+          AND deleted = 0
+    </update>
+
+    <!-- 状态迁移的唯一执行器：条件更新保证后到者 affected = 0（乐观锁守卫）。 -->
+    <update id="updateStatus">
+        UPDATE article
+        SET status = #{toStatus},
+        <choose>
+            <when test="clearReason">
+                reject_reason = NULL,
+            </when>
+            <when test="reason != null">
+                reject_reason = #{reason},
+            </when>
+        </choose>
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+          AND deleted = 0
+    </update>
 </mapper>

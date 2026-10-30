@@ -65,7 +65,7 @@ public class ArticleService {
         if (visible != null) {
             articleMapper.incrementViewCount(id);
             visible.setViewCount(visible.getViewCount() + 1);
-            return toDetail(visible, false);
+            return toDetail(visible, false, false);
         }
 
         // 未命中外台可见条件：只有作者本人能看到预览视图（逻辑删由 @TableLogic 过滤，作者也不可见）。
@@ -77,10 +77,22 @@ public class ArticleService {
         if (loginUser == null || !article.getUserId().equals(loginUser.getUserId())) {
             throw invisible();
         }
-        return toDetail(article, true);
+        return toDetail(article, true, true);
     }
 
-    private ArticleDetailVO toDetail(Article article, boolean preview) {
+    /**
+     * 后台读路径：非删除任意态可看完整内容 + 状态 + 理由留痕，且不计浏览量。
+     * 浏览量只随前台可见读路径 +1，管理端查看不制造虚假热度。
+     */
+    public ArticleDetailVO manageDetail(Long id) {
+        Article article = articleMapper.selectById(id);
+        if (article == null) {
+            throw invisible();
+        }
+        return toDetail(article, false, true);
+    }
+
+    private ArticleDetailVO toDetail(Article article, boolean preview, boolean includeReason) {
         ArticleDetailVO vo = new ArticleDetailVO();
         vo.setId(article.getId());
         vo.setTitle(article.getTitle());
@@ -95,8 +107,8 @@ public class ArticleService {
         vo.setCreateTime(article.getCreateTime());
         vo.setStatus(article.getStatus());
         vo.setPreview(preview);
-        // 驳回/下架理由只在作者预览视图返回，公开详情不带出旧治理理由。
-        vo.setRejectReason(preview ? article.getRejectReason() : null);
+        // 公开详情不带出旧治理理由；作者预览与后台管理视图都保留理由留痕。
+        vo.setRejectReason(includeReason ? article.getRejectReason() : null);
         vo.setAuthorId(article.getUserId());
 
         User author = userMapper.selectById(article.getUserId());

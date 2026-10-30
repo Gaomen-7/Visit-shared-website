@@ -25,6 +25,7 @@
         <mysql-connector.version>8.0.33</mysql-connector.version>
         <jjwt.version>0.11.5</jjwt.version>
         <knife4j.version>4.4.0</knife4j.version>
+        <jsoup.version>1.17.2</jsoup.version>
     </properties>
 
     <dependencies>
@@ -69,6 +70,12 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+        <!-- 富文本写入侧 XSS 白名单过滤 + 同趟抽出纯文本副本（article-authoring 模块） -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
         </dependency>
         <!-- 在线接口文档（方案 §6.1 Knife4j 选型） -->
         <dependency>

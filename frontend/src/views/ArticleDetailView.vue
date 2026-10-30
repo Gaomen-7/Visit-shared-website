@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getArticle, type ArticleDetail } from '@/api/article'
 import { useAuthStore } from '@/stores/auth'
+import { articleStatusLabel } from '@/constants/article'
 import coverPlaceholder from '@/assets/cover-placeholder.svg'
 import avatarPlaceholder from '@/assets/avatar-placeholder.svg'
 
@@ -16,16 +17,8 @@ const loading = ref(false)
 const notFound = ref(false)
 const errorMessage = ref('内容不存在或不可见')
 
-const statusLabels: Record<number, string> = {
-  0: '草稿',
-  1: '待审',
-  2: '通过',
-  3: '驳回',
-  4: '下架',
-}
-
 const previewTitle = computed(() =>
-  detail.value ? `预览视图 · ${statusLabels[detail.value.status] ?? '未知状态'}` : '',
+  detail.value ? `预览视图 · ${articleStatusLabel(detail.value.status)}` : '',
 )
 
 onMounted(load)
@@ -70,6 +63,8 @@ function logout() {
         <router-link to="/">首页</router-link>
         <router-link to="/articles">攻略广场</router-link>
         <template v-if="auth.isLoggedIn">
+          <router-link to="/article/new">写攻略</router-link>
+          <router-link to="/user/articles">我的发布</router-link>
           <router-link to="/user/profile">个人中心</router-link>
           <el-button link type="primary" @click="logout">退出登录</el-button>
         </template>
@@ -141,6 +136,15 @@ function logout() {
           <el-button round @click="interact('点赞')">点赞 {{ detail.likeCount }}</el-button>
           <el-button round @click="interact('收藏')">收藏 {{ detail.collectCount }}</el-button>
           <el-button round @click="interact('评论')">评论 {{ detail.commentCount }}</el-button>
+          <el-button
+            v-if="auth.user?.userId === detail.authorId"
+            round
+            type="primary"
+            plain
+            @click="router.push(`/article/${detail.id}/edit`)"
+          >
+            编辑攻略
+          </el-button>
         </div>
       </article>
     </main>

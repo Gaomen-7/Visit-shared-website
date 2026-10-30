@@ -123,6 +123,8 @@ function logout() {
         <router-link to="/articles">攻略广场</router-link>
         <template v-if="auth.isLoggedIn">
           <span class="hello">你好，{{ auth.user?.nickname ?? '旅行者' }}</span>
+          <router-link to="/article/new">写攻略</router-link>
+          <router-link to="/user/articles">我的发布</router-link>
           <router-link to="/user/profile">个人中心</router-link>
           <el-button link type="primary" @click="logout">退出登录</el-button>
         </template>

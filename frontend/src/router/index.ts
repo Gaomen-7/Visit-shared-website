@@ -7,7 +7,25 @@ const router = createRouter({
     { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
     // 攻略列表与详情是公开页面，不经路由守卫。
     { path: '/articles', name: 'articles', component: () => import('@/views/ArticleListView.vue') },
+    {
+      path: '/article/new',
+      name: 'article-new',
+      component: () => import('@/views/ArticleEditView.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/article/:id', name: 'article-detail', component: () => import('@/views/ArticleDetailView.vue') },
+    {
+      path: '/article/:id/edit',
+      name: 'article-edit',
+      component: () => import('@/views/ArticleEditView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/user/articles',
+      name: 'my-articles',
+      component: () => import('@/views/MyArticlesView.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
     { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue') },
     {

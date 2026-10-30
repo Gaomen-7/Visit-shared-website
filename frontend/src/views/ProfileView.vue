@@ -98,6 +98,9 @@ function logout() {
       <router-link to="/" class="brand">旅游攻略分享网站</router-link>
       <nav class="nav">
         <router-link to="/">首页</router-link>
+        <router-link to="/articles">攻略广场</router-link>
+        <router-link to="/article/new">写攻略</router-link>
+        <router-link to="/user/articles">我的发布</router-link>
         <el-button link type="primary" @click="logout">退出登录</el-button>
       </nav>
     </header>
