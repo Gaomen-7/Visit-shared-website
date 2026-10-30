@@ -1,5 +1,10 @@
 server:
   port: 8080
+  tomcat:
+    # 超限 multipart 被拒后，Tomcat 默认只吞 2MB 请求体就 RST 连接，客户端拿到
+    # connection reset 而不是 400 响应。-1 = 吞完剩余请求体再回错误，保证
+    # 「超限 → 400 业务提示」契约（GDD §0.2）对任意大小上传成立。
+    max-swallow-size: -1
 
 spring:
   application:
