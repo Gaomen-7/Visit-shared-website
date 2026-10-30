@@ -40,8 +40,9 @@ async function load() {
   } finally {
     loading.value = false
   }
-  // 详情到手后拉首屏评论（游客同样可读）；攻略不可见时不请求。
-  if (detail.value) {
+  // 详情到手后拉首屏评论（游客同样可读）。预览视图不请求：该攻略对前台不可见，
+  // 评论列表本身也按可见性口径返回 404，请求只会制造一条无意义的错误提示（GDD §0.6）。
+  if (detail.value && !detail.value.preview) {
     await loadComments()
   }
 }
@@ -129,9 +130,8 @@ async function loadComments() {
     })
     comments.value = data.records
     commentTotal.value = data.total
-    if (detail.value) {
-      detail.value.commentCount = data.total
-    }
+    // 计数以服务端 article.comment_count 为准，不拿列表聚合覆盖：当前列表未做额外过滤、
+    // 两者恒等，但一旦列表将来加过滤（屏蔽词等）就会分叉。发表 / 删除后就地 ±1 同此口径。
   } catch (e) {
     ElMessage.error((e as Error).message || '评论加载失败')
   } finally {
@@ -301,7 +301,8 @@ function logout() {
         <!-- 正文写入时已由服务端做 XSS 白名单过滤（article-authoring 模块），此处只负责渲染。 -->
         <div class="article-content" v-html="detail.content"></div>
 
-        <div class="actions">
+        <!-- 预览视图（作者查看自己未通过的攻略）没有可互动对象：三按钮整组不出现。 -->
+        <div v-if="!detail.preview" class="actions">
           <el-button
             round
             :type="detail.liked ? 'primary' : ''"
@@ -331,7 +332,8 @@ function logout() {
         </div>
 
         <!-- --------------------------------------------------------- 评论区 -->
-        <section class="comment-section">
+        <!-- 预览视图不渲染评论区：未通过攻略不能评论，评论区数据同样受可见性口径约束。 -->
+        <section v-if="!detail.preview" class="comment-section">
           <h2 class="comment-title">评论 {{ detail.commentCount }}</h2>
 
           <div v-if="!auth.isLoggedIn" class="comment-login-tip">

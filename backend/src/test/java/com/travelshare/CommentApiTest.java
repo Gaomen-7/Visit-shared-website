@@ -74,6 +74,10 @@ class CommentApiTest extends ArticleTestSupport {
         JsonNode visible = guestCommentPage(approved, 1, 10);
         assertThat(visible.path("total").asInt()).isEqualTo(1);
 
+        // 参数校验优先于可见性判定：不可见攻略 + 非法分页仍返回 400（不被 404 掩盖）。
+        assertErrorEnvelope(getComments("articleId=" + draft + "&pageNum=0&pageSize=10", null), 400);
+        assertErrorEnvelope(getComments("articleId=" + draft + "&pageNum=1&pageSize=0", null), 400);
+
         // 登录用户（任意注册用户）视角同样 404：评论正文不因带有 Token 而外泄
         long viewer = registerWithToken("cmtleakviewer");
         for (long id : new long[] {draft, pending, rejected, off, deleted}) {

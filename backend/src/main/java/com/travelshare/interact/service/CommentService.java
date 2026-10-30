@@ -87,11 +87,12 @@ public class CommentService {
         if (query.getArticleId() == null) {
             throw new BizException(400, "缺少要查看的攻略");
         }
+        // 参数校验先于可见性判定（与 ArticleService.normalize 同口径）：非法分页永远 400，不被 404 掩盖。
+        normalize(query);
         Article visible = articleMapper.selectVisibleById(query.getArticleId(), ArticleVisibility.APPROVED);
         if (visible == null) {
             throw new BizException(404, "内容不存在或不可见");
         }
-        normalize(query);
         IPage<CommentVO> result = commentMapper.selectPageByArticle(
                 new Page<>(query.getPageNum(), query.getPageSize()), query.getArticleId());
         for (CommentVO vo : result.getRecords()) {
