@@ -103,7 +103,12 @@ public class JwtInterceptor implements HandlerInterceptor {
                 || path.startsWith("/api/tag/")) {
             return true;
         }
-        // /api/article 读路径公开、写路径需登录；对应模块尚未实施，规则先按前缀配好。
+        // /api/comment 读公开、写登录（HLD §4.2）：评论列表是公开详情页的一部分，游客可见。
+        if (("/api/comment".equals(path) || path.startsWith("/api/comment/"))
+                && "GET".equalsIgnoreCase(method)) {
+            return true;
+        }
+        // /api/article 读路径公开、写路径需登录。
         return ("/api/article".equals(path) || path.startsWith("/api/article/"))
                 && "GET".equalsIgnoreCase(method);
     }

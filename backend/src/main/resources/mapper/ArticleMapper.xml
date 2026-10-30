@@ -67,6 +67,22 @@
         UPDATE article SET view_count = view_count + 1 WHERE id = #{id}
     </update>
 
+    <!--
+      互动计数同步（interact 模块）：只随互动记录增减，与状态机迁移无关（GDD §0.5 计数解耦）。
+      四条 UPDATE 与记录行写入/删除在同一 DB 事务内由 Service 组合，计数与记录行恒等。
+    -->
+    <update id="incrementLikeCount">
+        UPDATE article SET like_count = like_count + #{delta} WHERE id = #{id}
+    </update>
+
+    <update id="incrementCollectCount">
+        UPDATE article SET collect_count = collect_count + #{delta} WHERE id = #{id}
+    </update>
+
+    <update id="incrementCommentCount">
+        UPDATE article SET comment_count = comment_count + #{delta} WHERE id = #{id}
+    </update>
+
     <select id="selectMinePage" resultType="com.travelshare.article.vo.MyArticleCardVO">
         SELECT a.id            AS id,
                a.title         AS title,

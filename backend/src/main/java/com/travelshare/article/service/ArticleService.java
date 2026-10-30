@@ -19,6 +19,7 @@ import com.travelshare.common.LoginUserContext;
 import com.travelshare.common.PageResult;
 import com.travelshare.destination.entity.Destination;
 import com.travelshare.destination.mapper.DestinationMapper;
+import com.travelshare.interact.service.ViewerFlagsService;
 import com.travelshare.tag.mapper.TagMapper;
 
 /**
@@ -37,13 +38,16 @@ public class ArticleService {
     private final UserMapper userMapper;
     private final DestinationMapper destinationMapper;
     private final TagMapper tagMapper;
+    private final ViewerFlagsService viewerFlagsService;
 
     public ArticleService(ArticleMapper articleMapper, UserMapper userMapper,
-                          DestinationMapper destinationMapper, TagMapper tagMapper) {
+                          DestinationMapper destinationMapper, TagMapper tagMapper,
+                          ViewerFlagsService viewerFlagsService) {
         this.articleMapper = articleMapper;
         this.userMapper = userMapper;
         this.destinationMapper = destinationMapper;
         this.tagMapper = tagMapper;
+        this.viewerFlagsService = viewerFlagsService;
     }
 
     public PageResult<ArticleCardVO> page(ArticlePageQuery query) {
@@ -65,7 +69,9 @@ public class ArticleService {
         if (visible != null) {
             articleMapper.incrementViewCount(id);
             visible.setViewCount(visible.getViewCount() + 1);
-            return toDetail(visible, false, false);
+            ArticleDetailVO vo = toDetail(visible, false, false);
+            fillViewerFlags(vo, id);
+            return vo;
         }
 
         // 未命中外台可见条件：只有作者本人能看到预览视图（逻辑删由 @TableLogic 过滤，作者也不可见）。
@@ -107,6 +113,9 @@ public class ArticleService {
         vo.setCreateTime(article.getCreateTime());
         vo.setStatus(article.getStatus());
         vo.setPreview(preview);
+        // 互动标记默认 false：前端只看布尔，预览 / 后台 / 游客路径一律不能留 null。
+        vo.setLiked(false);
+        vo.setCollected(false);
         // 公开详情不带出旧治理理由；作者预览与后台管理视图都保留理由留痕。
         vo.setRejectReason(includeReason ? article.getRejectReason() : null);
         vo.setAuthorId(article.getUserId());
@@ -130,6 +139,21 @@ public class ArticleService {
             vo.setTags(Collections.emptyList());
         }
         return vo;
+    }
+
+    /**
+     * 详情页互动状态（方案 §8.2：不新增独立「是否已赞」端点）：
+     * 有效 Token 时由 interact 侧的 {@link ViewerFlagsService} 判断是否已赞/已收藏，
+     * 游客与无效 Token 保持 {@code false}。攻略读路径只依赖该服务边界，不反向 import 互动侧数据层。
+     */
+    private void fillViewerFlags(ArticleDetailVO vo, Long articleId) {
+        LoginUser loginUser = LoginUserContext.get();
+        if (loginUser == null) {
+            return;
+        }
+        Long userId = loginUser.getUserId();
+        vo.setLiked(viewerFlagsService.liked(userId, articleId));
+        vo.setCollected(viewerFlagsService.collected(userId, articleId));
     }
 
     private BizException invisible() {

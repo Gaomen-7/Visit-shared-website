@@ -182,8 +182,8 @@ P0 建表 9 张：`user / destination / article / tag / article_tag / comment / 
 
 | 权限档 | 判定 | 覆盖前缀 |
 | --- | --- | --- |
-| 公开 | 游客可访问，无 Token 要求 | /api/auth/**（注册、登录）；/api/article 读路径；/api/destination/**、/api/home/**（只读取数） |
-| 登录 | 有效 JWT（USER 或 ADMIN 均可） | /api/user/**；/api/article 写路径；/api/like · /api/collect · /api/comment；/api/file |
+| 公开 | 游客可访问，无 Token 要求 | /api/auth/**（注册、登录）；/api/article 读路径；/api/comment 读路径（评论列表是公开详情页的一部分）；/api/destination/**、/api/home/**（只读取数） |
+| 登录 | 有效 JWT（USER 或 ADMIN 均可） | /api/user/**；/api/article 写路径；/api/comment 写路径（发表 / 自删）；/api/like · /api/collect；/api/file |
 | ADMIN | role = ADMIN | /api/admin/**（SRS §3：管理端统一校验） |
 
 代表性接口明细 → 方案 §8.2；三档判定与 SRS §1.2 角色边界一一对应。

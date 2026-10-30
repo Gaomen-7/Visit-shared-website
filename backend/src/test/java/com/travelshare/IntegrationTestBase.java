@@ -49,6 +49,10 @@ public abstract class IntegrationTestBase {
      */
     @BeforeEach
     void resetTestData() {
+        // 互动记录表先于 article / user 清空（逻辑上它们引用这两张表）。
+        jdbc.update("DELETE FROM comment");
+        jdbc.update("DELETE FROM like_record");
+        jdbc.update("DELETE FROM collect_record");
         jdbc.update("DELETE FROM article_tag");
         jdbc.update("DELETE FROM article");
         jdbc.update("DELETE FROM user WHERE role <> 'ADMIN'");

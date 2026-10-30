@@ -31,6 +31,16 @@ public interface ArticleMapper extends BaseMapper<Article> {
     /** 详情读路径的浏览量 +1（仅前台可见攻略会走到这里）。 */
     int incrementViewCount(@Param("id") Long id);
 
+    /**
+     * 互动计数同步（interact 模块）：{@code delta} 为 +1（产生记录）或 −1（取消/自删）。
+     * 只随互动记录增减、与状态机迁移无关（GDD §0.5 计数解耦）；调用方负责与记录行同事务。
+     */
+    int incrementLikeCount(@Param("id") Long id, @Param("delta") int delta);
+
+    int incrementCollectCount(@Param("id") Long id, @Param("delta") int delta);
+
+    int incrementCommentCount(@Param("id") Long id, @Param("delta") int delta);
+
     /** 「我的发布」：本人全部非删除攻略，update_time DESC 并列 id DESC。 */
     IPage<MyArticleCardVO> selectMinePage(IPage<MyArticleCardVO> page,
                                          @Param("userId") Long userId,

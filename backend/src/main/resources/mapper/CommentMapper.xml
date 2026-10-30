@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.interact.mapper.CommentMapper">
+
+    <!--
+      评论正序分页：create_time ASC 为主序，id ASC 破缺（同一秒内发表的多条按写入顺序稳定翻页）。
+      已删评论不出现在列表里（deleted = 0）；作者昵称与头像经 join user 取。
+      c.user_id 只供服务层比对 mine，不序列化（CommentVO 上 @JsonIgnore）。
+    -->
+    <select id="selectPageByArticle" resultType="com.travelshare.interact.vo.CommentVO">
+        SELECT c.id          AS id,
+               c.content     AS content,
+               c.user_id     AS userId,
+               u.nickname    AS authorNickname,
+               u.avatar      AS authorAvatar,
+               c.create_time AS createTime
+        FROM comment c
+        INNER JOIN user u ON u.id = c.user_id
+        WHERE c.article_id = #{articleId}
+          AND c.deleted = 0
+        ORDER BY c.create_time ASC, c.id ASC
+    </select>
+
+</mapper>

@@ -39,6 +39,10 @@ export interface ArticleDetail {
   status: number
   rejectReason: string | null
   preview: boolean
+  /** 当前观察者是否已点赞；游客恒 false。 */
+  liked: boolean
+  /** 当前观察者是否已收藏；游客恒 false。 */
+  collected: boolean
   createTime: string
 }
 

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.account.record.mapper.UserRecordMapper">
+
+    <!--
+      前台可见条件（本 namespace 的唯一一份）：与 ArticleMapper.xml 的 frontVisible 同语义
+      （status = 通过 且 deleted = 0）。状态值由 ArticleVisibility.APPROVED 经 approvedStatus
+      参数传入，不内联字面量 2；三条查询一律 <include> 本片段，不各自重写。
+      （跨 namespace 的 refid 在 MyBatis 里不通用，因此这是同语义的第二份定义而非零重复。）
+    -->
+    <sql id="frontVisible">
+        a.status = #{approvedStatus} AND a.deleted = 0
+    </sql>
+
+    <!-- 我的收藏：五件 articleId / title / coverImg / authorNickname / recordTime（方案 §8.3）。 -->
+    <select id="selectCollectPage" resultType="com.travelshare.account.record.vo.CollectRecordVO">
+        SELECT a.id          AS articleId,
+               a.title       AS title,
+               a.cover_img   AS coverImg,
+               u.nickname    AS authorNickname,
+               r.create_time AS recordTime
+        FROM collect_record r
+        INNER JOIN article a ON a.id = r.article_id
+        INNER JOIN user u ON u.id = a.user_id
+        WHERE r.user_id = #{userId}
+          AND <include refid="frontVisible"/>
+        ORDER BY r.create_time DESC, r.id DESC
+    </select>
+
+    <!-- 我的点赞：五件与收藏同构，排序同为记录时间 DESC、并列记录 id DESC。 -->
+    <select id="selectLikePage" resultType="com.travelshare.account.record.vo.LikeRecordVO">
+        SELECT a.id          AS articleId,
+               a.title       AS title,
+               a.cover_img   AS coverImg,
+               u.nickname    AS authorNickname,
+               r.create_time AS recordTime
+        FROM like_record r
+        INNER JOIN article a ON a.id = r.article_id
+        INNER JOIN user u ON u.id = a.user_id
+        WHERE r.user_id = #{userId}
+          AND <include refid="frontVisible"/>
+        ORDER BY r.create_time DESC, r.id DESC
+    </select>
+
+    <!-- 评论记录：六件 commentId / articleId / articleTitle / articleCoverImg / content / commentTime；
+         已自删评论（c.deleted = 1）与不可见攻略一并过滤。 -->
+    <select id="selectCommentPage" resultType="com.travelshare.account.record.vo.CommentRecordVO">
+        SELECT c.id          AS commentId,
+               a.id          AS articleId,
+               a.title       AS articleTitle,
+               a.cover_img   AS articleCoverImg,
+               c.content     AS content,
+               c.create_time AS commentTime
+        FROM comment c
+        INNER JOIN article a ON a.id = c.article_id
+        WHERE c.user_id = #{userId}
+          AND c.deleted = 0
+          AND <include refid="frontVisible"/>
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+</mapper>

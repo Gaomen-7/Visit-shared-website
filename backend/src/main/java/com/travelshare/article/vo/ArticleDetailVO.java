@@ -36,6 +36,12 @@ public class ArticleDetailVO {
     /** 作者预览视图：true 表示这是作者查看自己未通过攻略的私有路径。 */
     private Boolean preview;
 
+    /** 当前观察者是否已点赞；游客与无效 Token 恒为 false（不是 null）。 */
+    private Boolean liked;
+
+    /** 当前观察者是否已收藏；游客与无效 Token 恒为 false（不是 null）。 */
+    private Boolean collected;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 
@@ -189,6 +195,22 @@ public class ArticleDetailVO {
 
     public void setPreview(Boolean preview) {
         this.preview = preview;
+    }
+
+    public Boolean getLiked() {
+        return liked;
+    }
+
+    public void setLiked(Boolean liked) {
+        this.liked = liked;
+    }
+
+    public Boolean getCollected() {
+        return collected;
+    }
+
+    public void setCollected(Boolean collected) {
+        this.collected = collected;
     }
 
     public LocalDateTime getCreateTime() {

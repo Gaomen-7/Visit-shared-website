@@ -75,3 +75,44 @@ CREATE TABLE IF NOT EXISTS `article_tag` (
     PRIMARY KEY (`article_id`, `tag_id`),
     KEY `idx_article_tag_tag` (`tag_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '攻略-标签关联表';
+
+-- ---------------------------------------------------------------------------
+-- 互动模块（interact）：like_record / collect_record / comment
+-- ---------------------------------------------------------------------------
+-- 点赞与收藏两表同构：uk(user_id, article_id) 唯一索引是唯一防重手段（不先查后插）；
+-- 全库仅有的两张「取消即物理删行」的表——不设逻辑删除旗标，否则唯一索引无法持续防重。
+CREATE TABLE IF NOT EXISTS `like_record` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     BIGINT UNSIGNED NOT NULL COMMENT '点赞人',
+    `article_id`  BIGINT UNSIGNED NOT NULL COMMENT '被点赞攻略',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '点赞时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_like_user_article` (`user_id`, `article_id`),
+    KEY `idx_like_article` (`article_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '点赞记录表（取消即删行）';
+
+CREATE TABLE IF NOT EXISTS `collect_record` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     BIGINT UNSIGNED NOT NULL COMMENT '收藏人',
+    `article_id`  BIGINT UNSIGNED NOT NULL COMMENT '被收藏攻略',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '收藏时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_collect_user_article` (`user_id`, `article_id`),
+    KEY `idx_collect_article` (`article_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '收藏记录表（取消即删行）';
+
+-- 一级评论：parent_id 建表即含、P0 恒空（P1 二级评论免迁移）；deleted 逻辑删旗标（行留库供后台溯源）。
+-- 列表查询走 (article_id, create_time) 复合索引。
+CREATE TABLE IF NOT EXISTS `comment` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `article_id`  BIGINT UNSIGNED NOT NULL COMMENT '所属攻略',
+    `user_id`     BIGINT UNSIGNED NOT NULL COMMENT '评论作者',
+    `content`     VARCHAR(500)    NOT NULL COMMENT '评论内容（纯文本，trim 后 1–500 字符）',
+    `parent_id`   BIGINT UNSIGNED DEFAULT NULL COMMENT '父评论（P0 恒空，P1 二级评论预留）',
+    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除旗标',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发表时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_comment_article_time` (`article_id`, `create_time`),
+    KEY `idx_comment_user` (`user_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '一级评论表';
+
