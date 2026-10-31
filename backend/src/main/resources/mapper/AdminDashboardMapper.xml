@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.admin.mapper.AdminDashboardMapper">
+
+    <select id="countUndeletedUsers" resultType="long">
+        SELECT COUNT(*) FROM user WHERE deleted = 0
+    </select>
+
+    <select id="countUndeletedArticles" resultType="long">
+        SELECT COUNT(*) FROM article WHERE deleted = 0
+    </select>
+
+    <select id="countTodayNewUsers" resultType="long">
+        SELECT COUNT(*) FROM user
+        WHERE deleted = 0
+          AND create_time &gt;= #{todayStart}
+    </select>
+
+    <select id="countTodayNewArticles" resultType="long">
+        SELECT COUNT(*) FROM article
+        WHERE deleted = 0
+          AND create_time &gt;= #{todayStart}
+    </select>
+
+    <select id="selectStatusDistribution"
+            resultType="com.travelshare.admin.vo.ArticleStatusDistributionVO">
+        SELECT COUNT(CASE WHEN status = 0 THEN 1 END) AS draft,
+               COUNT(CASE WHEN status = 1 THEN 1 END) AS pending,
+               COUNT(CASE WHEN status = 2 THEN 1 END) AS approved,
+               COUNT(CASE WHEN status = 3 THEN 1 END) AS rejected,
+               COUNT(CASE WHEN status = 4 THEN 1 END) AS off
+        FROM article
+        WHERE deleted = 0
+    </select>
+
+    <!--
+      热门攻略 TOP10：可见性条件复用 ArticleMapper 的 frontVisible 片段（唯一事实源），
+      排序复用 GDD §0.5 最热公式：like + collect DESC，并列 view DESC、再 id DESC 破缺。
+      热度分即最热公式主键 like_count + collect_count。
+    -->
+    <select id="selectTopArticles" resultType="com.travelshare.admin.vo.AdminTopArticleVO">
+        SELECT a.id            AS id,
+               a.title         AS title,
+               a.like_count    AS likeCount,
+               a.collect_count AS collectCount,
+               (a.like_count + a.collect_count) AS heatScore
+        FROM article a
+        WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+        ORDER BY (a.like_count + a.collect_count) DESC, a.view_count DESC, a.id DESC
+        LIMIT 10
+    </select>
+</mapper>

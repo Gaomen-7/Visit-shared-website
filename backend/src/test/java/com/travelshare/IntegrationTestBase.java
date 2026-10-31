@@ -46,6 +46,7 @@ public abstract class IntegrationTestBase {
      *
      * <p>种子攻略依赖种子作者用户，而作者用户与其他测试用户同属 USER 角色、无法按角色区分；
      * 因此攻略与关联行一并清空，测试用自己的夹具造数——这样列表/排序/分页断言不会被种子条数干扰。
+     * 自造用户（含被角色分配升为 ADMIN 的）也按 username 清掉，只留 admin 种子。
      */
     @BeforeEach
     void resetTestData() {
@@ -54,8 +55,17 @@ public abstract class IntegrationTestBase {
         jdbc.update("DELETE FROM like_record");
         jdbc.update("DELETE FROM collect_record");
         jdbc.update("DELETE FROM article_tag");
+        // 轮播管理用例自造的轮播行全清（种子轮播由 SeedIntegrityApiTest 重放脚本时重建）。
+        jdbc.update("DELETE FROM carousel");
         jdbc.update("DELETE FROM article");
-        jdbc.update("DELETE FROM user WHERE role <> 'ADMIN'");
+        // 标签管理用例自造的标签行清掉；种子标签（显式 id 1–10）保留可复用。
+        // 种子用显式 id，自增从 11 起，故按 id 断档清理不会误删基线。
+        jdbc.update("DELETE FROM tag WHERE id > 10");
+        // 目的地管理用例自造的目的地行清掉；种子目的地（显式 id 1–7）保留可复用。
+        jdbc.update("DELETE FROM destination WHERE id > 7");
+        // 只保留 admin 种子账号：角色分配用例会把自造用户升为 ADMIN，
+        // 按角色筛选清不掉它们，改按 username 只留种子管理员。
+        jdbc.update("DELETE FROM user WHERE username <> 'admin'");
         // 默认的 HttpURLConnection 在「流式 multipart + 401」时抛 HttpRetryException，换成 Apache HttpClient。
         rest.getRestTemplate().setRequestFactory(new HttpComponentsClientHttpRequestFactory());
     }

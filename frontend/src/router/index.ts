@@ -14,6 +14,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     { path: '/article/:id', name: 'article-detail', component: () => import('@/views/ArticleDetailView.vue') },
+    // 目的地聚合页同样是公开页面。
+    {
+      path: '/destination/:id',
+      name: 'destination',
+      component: () => import('@/views/DestinationView.vue'),
+    },
     {
       path: '/article/:id/edit',
       name: 'article-edit',
@@ -36,9 +42,47 @@ const router = createRouter({
     },
     {
       path: '/admin',
-      name: 'admin',
-      component: () => import('@/views/AdminView.vue'),
+      component: () => import('@/views/admin/AdminLayout.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
+      // 默认首屏为数据看板（spec 用户故事 2 的终态）。
+      redirect: { name: 'admin-dashboard' },
+      children: [
+        {
+          path: 'dashboard',
+          name: 'admin-dashboard',
+          component: () => import('@/views/admin/DashboardView.vue'),
+        },
+        {
+          path: 'audit',
+          name: 'admin-article-audit',
+          component: () => import('@/views/admin/ArticleAuditView.vue'),
+        },
+        {
+          path: 'users',
+          name: 'admin-users',
+          component: () => import('@/views/admin/UserListView.vue'),
+        },
+        {
+          path: 'comments',
+          name: 'admin-comments',
+          component: () => import('@/views/admin/CommentListView.vue'),
+        },
+        {
+          path: 'tags',
+          name: 'admin-tags',
+          component: () => import('@/views/admin/TagListView.vue'),
+        },
+        {
+          path: 'destinations',
+          name: 'admin-destinations',
+          component: () => import('@/views/admin/DestinationListView.vue'),
+        },
+        {
+          path: 'carousels',
+          name: 'admin-carousels',
+          component: () => import('@/views/admin/CarouselListView.vue'),
+        },
+      ],
     },
   ],
 })

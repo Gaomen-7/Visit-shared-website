@@ -157,7 +157,7 @@ public class ArticleService {
     }
 
     private BizException invisible() {
-        return new BizException(404, "内容不存在或不可见");
+        return new BizException(404, ArticleVisibility.INVISIBLE_MESSAGE);
     }
 
     private void normalize(ArticlePageQuery query) {

@@ -9,11 +9,19 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.travelshare.admin.vo.AdminTagVO;
 import com.travelshare.tag.entity.Tag;
 import com.travelshare.tag.vo.TagOptionVO;
 
 @Mapper
 public interface TagMapper extends BaseMapper<Tag> {
+
+    /**
+     * 后台标签全量列表（AD3）：后台全集原则——不过滤 {@code deleted}，
+     * 已逻辑删除的标签也留在列表里并带旗标供溯源，按 id 升序。
+     */
+    @Select("SELECT id, name, deleted, create_time AS createTime FROM tag ORDER BY id ASC")
+    List<AdminTagVO> selectAdminList();
 
     /** 详情页标签：只取未逻辑删的标签，按 id 升序。 */
     @Select("SELECT t.id, t.name FROM tag t"

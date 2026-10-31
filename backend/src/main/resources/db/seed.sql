@@ -12,7 +12,7 @@
 -- 草稿(13) / 待审(14) / 驳回(15) / 下架(16) / 已逻辑删(17) 五个非可见样本三计数列全 0，且不产生任何记录行。
 --
 -- 幂等（开发库会被反复执行，测试库每个用例前也会重放）：
---   user / destination / tag / article / article_tag、like_record / collect_record 走 INSERT IGNORE
+--   user / destination / tag / article / article_tag、like_record / collect_record、carousel 走 INSERT IGNORE
 --   （主键或唯一键去重；点赞与收藏另有 uk(user_id, article_id) 天然防重，不先查后插）；
 --   comment 给显式 id（1001–1030）并走 INSERT IGNORE（主键去重），不依赖自增——否则重跑会翻倍。
 -- INSERT IGNORE 不会改写既有行，因此文件末尾把种子这 17 篇的计数列按真实记录行数重算一次，
@@ -293,3 +293,15 @@ SET a.like_count    = (SELECT COUNT(*) FROM `like_record` l WHERE l.article_id =
     a.collect_count = (SELECT COUNT(*) FROM `collect_record` c WHERE c.article_id = a.id),
     a.comment_count = (SELECT COUNT(*) FROM `comment` m WHERE m.article_id = a.id AND m.deleted = 0)
 WHERE a.id BETWEEN 1 AND 17;
+
+-- ---------------------------------------------------------------------------
+-- 轮播种子（H1）：2–3 条启用项，覆盖 ARTICLE / DESTINATION 两种 target_type
+-- ---------------------------------------------------------------------------
+-- 显式主键 + INSERT IGNORE 幂等（重跑行数不翻倍、结果恒等）；
+-- img_url 一律留空走占位图——不往仓库引入任何图片二进制文件，演示时经后台上传真实图片。
+-- 目标指向种子攻略（id 1 / 5）与种子目的地（id 1），全部启用且未删。
+INSERT IGNORE INTO `carousel` (`id`, `img_url`, `target_type`, `target_id`, `sort`, `status`, `deleted`)
+VALUES (1, NULL, 'ARTICLE', 1, 1, 1, 0),
+       (2, NULL, 'DESTINATION', 1, 2, 1, 0),
+       (3, NULL, 'ARTICLE', 5, 3, 1, 0);
+

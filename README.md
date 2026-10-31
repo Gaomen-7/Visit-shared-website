@@ -49,9 +49,9 @@ pnpm dev
 
 1. `http://localhost:5173/api/ping` 返回 `{"code":200,...}`（与直接打 8080 的 body 一致）。
 2. 注册 → 登录 → 进入个人中心，能看到资料与头像。
-3. 管理员 `admin` / `admin123` 登录后自动落到 `/admin` 占位页。
+3. 管理员 `admin` / `admin123` 登录后自动落到 `/admin` 后台壳（侧边菜单可切攻略审核 / 用户管理 / 评论管理 / 标签管理 / 目的地管理）。
 4. 未登录访问 `/user/profile` 被拦到 `/login?redirect=/user/profile`；登录后回跳。
-5. 用普通用户 token 访问 `GET /api/admin/ping` 得到 **403**；管理员 token 得到 **200**；无 token 得到 **401**。
+5. 用普通用户 token 访问 `GET /api/admin/user/page` 得到 **403**；管理员 token 得到 **200**；无 token 得到 **401**。
 
 ## 5. 自动化测试
 

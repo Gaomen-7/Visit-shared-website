@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.travelshare.common.JwtUtil;
 import com.travelshare.common.JwtInterceptor;
 import com.travelshare.common.LoginUserContext;
@@ -30,16 +31,28 @@ class AuthorizationApiTest extends IntegrationTestBase {
         assertErrorEnvelope(getWithToken("/api/user/profile", null), 401);
     }
 
+    /**
+     * 三档断言挂在真实管理接口（票 02：用户分页端点）上，不再依赖临时探针。
+     */
     @Test
-    void adminPathRejectsUserWith403AndAllowsAdminWith200() throws Exception {
+    void adminPathRejectsAnonymousWith401UserWith403AndAllowsAdminWith200() throws Exception {
+        assertErrorEnvelope(getWithToken("/api/admin/user/page", null), 401);
+
         String userToken = registerAndLogin("normaluser", "123456");
+        assertErrorEnvelope(getWithToken("/api/admin/user/page", userToken), 403);
 
-        ResponseEntity<String> forbidden = getWithToken("/api/admin/ping", userToken);
-        assertErrorEnvelope(forbidden, 403);
-
-        ResponseEntity<String> allowed = getWithToken("/api/admin/ping", adminToken());
+        ResponseEntity<String> allowed = getWithToken("/api/admin/user/page", adminToken());
         assertThat(allowed.getStatusCodeValue()).isEqualTo(200);
-        assertThat(body(allowed).path("data").path("role").asText()).isEqualTo("ADMIN");
+        JsonNode payload = body(allowed);
+        assertThat(payload.path("code").asInt()).isEqualTo(200);
+        assertThat(payload.path("message").asText()).isEqualTo("success");
+        assertThat(payload.path("data").path("records").isArray()).isTrue();
+    }
+
+    /** 探针退役：临时路径不存在，ADMIN 访问同样 404。 */
+    @Test
+    void adminProbeEndpointIsRetired() throws Exception {
+        assertThat(getWithToken("/api/admin/ping", adminToken()).getStatusCodeValue()).isEqualTo(404);
     }
 
     @Test

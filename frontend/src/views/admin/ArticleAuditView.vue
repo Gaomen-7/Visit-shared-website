@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   auditArticle,
@@ -10,12 +9,8 @@ import {
   type ArticleDetail,
   type AuditAction,
 } from '@/api/article'
-import { useAuthStore } from '@/stores/auth'
 import { articleStatusMeta } from '@/constants/article'
 import coverPlaceholder from '@/assets/cover-placeholder.svg'
-
-const router = useRouter()
-const auth = useAuthStore()
 
 type AdminTab = 'pending' | 'approved' | 'off'
 
@@ -146,85 +141,70 @@ async function runAudit(row: AdminArticleCard, action: AuditAction, reason: stri
   }
   await load()
 }
-
-function logout() {
-  auth.clear()
-  router.replace('/')
-}
 </script>
 
 <template>
-  <div class="page">
-    <header class="header">
-      <router-link to="/admin" class="brand">旅游攻略分享网站 · 后台</router-link>
-      <nav class="nav">
-        <router-link to="/">前台首页</router-link>
-        <el-button link type="primary" @click="logout">退出登录</el-button>
-      </nav>
-    </header>
-
-    <main class="content">
-      <div class="toolbar">
-        <div>
-          <h2 class="title">攻略审核工作台</h2>
-          <p class="subtitle">先审后发：通过后前台立即可见，下架后立即不可见。</p>
-        </div>
+  <div class="content">
+    <div class="toolbar">
+      <div>
+        <h2 class="title">攻略审核工作台</h2>
+        <p class="subtitle">先审后发：通过后前台立即可见，下架后立即不可见。</p>
       </div>
+    </div>
 
-      <el-tabs v-model="activeTab" class="tabs">
-        <el-tab-pane label="待审" name="pending" />
-        <el-tab-pane label="通过" name="approved" />
-        <el-tab-pane label="下架" name="off" />
-      </el-tabs>
+    <el-tabs v-model="activeTab" class="tabs">
+      <el-tab-pane label="待审" name="pending" />
+      <el-tab-pane label="通过" name="approved" />
+      <el-tab-pane label="下架" name="off" />
+    </el-tabs>
 
-      <el-table v-loading="loading" :data="records" class="table" stripe>
-        <el-table-column label="封面" width="96">
-          <template #default="{ row }">
-            <img class="thumb" :src="row.coverImg || coverPlaceholder" :alt="row.title" />
+    <el-table v-loading="loading" :data="records" class="table" stripe>
+      <el-table-column label="封面" width="96">
+        <template #default="{ row }">
+          <img class="thumb" :src="row.coverImg || coverPlaceholder" :alt="row.title" />
+        </template>
+      </el-table-column>
+      <el-table-column prop="title" label="标题" min-width="220" />
+      <el-table-column prop="authorNickname" label="作者" width="120" />
+      <el-table-column prop="destinationName" label="目的地" width="110">
+        <template #default="{ row }">{{ row.destinationName ?? '—' }}</template>
+      </el-table-column>
+      <el-table-column label="状态" width="90">
+        <template #default="{ row }">
+          <el-tag :type="articleStatusMeta(row.status).type" size="small">
+            {{ articleStatusMeta(row.status).label }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="updateTime" label="更新时间" width="170" />
+      <el-table-column label="操作" width="260" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" @click="openDetail(row)">查看</el-button>
+          <template v-if="row.status === 1">
+            <el-button size="small" type="success" @click="approve(row)">通过</el-button>
+            <el-button size="small" type="danger" plain @click="reject(row)">驳回</el-button>
           </template>
-        </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="220" />
-        <el-table-column prop="authorNickname" label="作者" width="120" />
-        <el-table-column prop="destinationName" label="目的地" width="110">
-          <template #default="{ row }">{{ row.destinationName ?? '—' }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="articleStatusMeta(row.status).type" size="small">
-              {{ articleStatusMeta(row.status).label }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="updateTime" label="更新时间" width="170" />
-        <el-table-column label="操作" width="260" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" @click="openDetail(row)">查看</el-button>
-            <template v-if="row.status === 1">
-              <el-button size="small" type="success" @click="approve(row)">通过</el-button>
-              <el-button size="small" type="danger" plain @click="reject(row)">驳回</el-button>
-            </template>
-            <el-button v-else-if="row.status === 2" size="small" type="warning" @click="takeOff(row)">
-              下架
-            </el-button>
-            <el-button v-else-if="row.status === 4" size="small" type="success" @click="restore(row)">
-              恢复
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-button v-else-if="row.status === 2" size="small" type="warning" @click="takeOff(row)">
+            下架
+          </el-button>
+          <el-button v-else-if="row.status === 4" size="small" type="success" @click="restore(row)">
+            恢复
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
 
-      <el-pagination
-        v-if="total > 0"
-        class="pager"
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="pageNum"
-        :page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        @current-change="changePage"
-        @size-change="changeSize"
-      />
-    </main>
+    <el-pagination
+      v-if="total > 0"
+      class="pager"
+      layout="total, sizes, prev, pager, next"
+      :total="total"
+      :current-page="pageNum"
+      :page-size="pageSize"
+      :page-sizes="[10, 20, 50]"
+      @current-change="changePage"
+      @size-change="changeSize"
+    />
 
     <el-drawer v-model="drawerVisible" title="攻略内容" size="560px">
       <div v-loading="detailLoading">
@@ -262,34 +242,6 @@ function logout() {
 </template>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  background: #f5f7fa;
-}
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 32px;
-  background: #fff;
-  border-bottom: 1px solid #ebeef5;
-}
-.brand {
-  font-weight: 700;
-  font-size: 18px;
-  color: #303133;
-  text-decoration: none;
-}
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 14px;
-}
-.nav a {
-  color: #409eff;
-  text-decoration: none;
-}
 .content {
   max-width: 1180px;
   margin: 28px auto 48px;

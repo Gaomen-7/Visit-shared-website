@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { pageArticles, type ArticleCard, type ArticleSort } from '@/api/article'
 import { listDestinations, type DestinationOption } from '@/api/destination'
 import { listTags, type TagOption } from '@/api/tag'
 import { useAuthStore } from '@/stores/auth'
-import coverPlaceholder from '@/assets/cover-placeholder.svg'
+import ArticleCardGrid from '@/components/ArticleCardGrid.vue'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -22,12 +23,17 @@ const destinations = ref<DestinationOption[]>([])
 const tags = ref<TagOption[]>([])
 
 const filters = reactive({
-  keyword: '',
+  keyword: routeKeyword(route.query.keyword),
   destinationId: undefined as number | undefined,
   tagId: undefined as number | undefined,
   costMin: undefined as number | undefined,
   costMax: undefined as number | undefined,
 })
+
+/** 首页搜索框把关键词作为查询参数带进来；非字符串（缺省 / 数组）按空串处理。 */
+function routeKeyword(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
 
 onMounted(async () => {
   await Promise.all([loadOptions(), load()])
@@ -93,6 +99,16 @@ watch(sort, () => {
   load()
 })
 
+// 关键词查询参数变化（如从首页再次搜索）时同步筛选框并重新取数。
+watch(
+  () => route.query.keyword,
+  (value) => {
+    filters.keyword = routeKeyword(value)
+    pageNum.value = 1
+    load()
+  },
+)
+
 function changePage(next: number) {
   pageNum.value = next
   load()
@@ -102,10 +118,6 @@ function changeSize(size: number) {
   pageSize.value = size
   pageNum.value = 1
   load()
-}
-
-function openArticle(id: number) {
-  router.push(`/article/${id}`)
 }
 
 function logout() {
@@ -147,6 +159,18 @@ function logout() {
         </el-radio-group>
       </div>
 
+      <div v-if="destinations.length" class="destination-strip">
+        <span class="strip-label">按目的地探索：</span>
+        <router-link
+          v-for="item in destinations"
+          :key="item.id"
+          :to="`/destination/${item.id}`"
+          class="destination-chip"
+        >
+          {{ item.name }}
+        </router-link>
+      </div>
+
       <el-card class="filter-card" shadow="never">
         <div class="filters">
           <el-input
@@ -186,27 +210,7 @@ function logout() {
       </el-card>
 
       <div v-loading="loading" class="list-area">
-        <div v-if="records.length" class="cards">
-          <article v-for="card in records" :key="card.id" class="card" @click="openArticle(card.id)">
-            <div class="cover">
-              <img :src="card.coverImg || coverPlaceholder" :alt="card.title" />
-            </div>
-            <div class="card-body">
-              <h3 class="card-title">{{ card.title }}</h3>
-              <p class="author">{{ card.authorNickname }} · {{ card.createTime }}</p>
-              <p class="summary">
-                <span v-if="card.days !== null">{{ card.days }} 天</span>
-                <span v-if="card.cost !== null">人均 ¥{{ card.cost }}</span>
-              </p>
-              <p class="counts">
-                <span>浏览 {{ card.viewCount }}</span>
-                <span>赞 {{ card.likeCount }}</span>
-                <span>藏 {{ card.collectCount }}</span>
-                <span>评 {{ card.commentCount }}</span>
-              </p>
-            </div>
-          </article>
-        </div>
+        <ArticleCardGrid v-if="records.length" :records="records" />
 
         <el-empty v-else-if="!loading" description="没有找到符合条件的攻略">
           <el-button type="primary" @click="resetFilters">清空筛选条件</el-button>
@@ -283,6 +287,29 @@ function logout() {
 .filter-card {
   margin-bottom: 20px;
 }
+.destination-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.strip-label {
+  color: #909399;
+}
+.destination-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  color: #409eff;
+  text-decoration: none;
+  transition: border-color 0.2s, color 0.2s;
+}
+.destination-chip:hover {
+  border-color: #409eff;
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -303,58 +330,6 @@ function logout() {
 }
 .list-area {
   min-height: 320px;
-}
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 20px;
-}
-.card {
-  background: #fff;
-  border-radius: 10px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(64, 158, 255, 0.18);
-}
-.cover {
-  height: 150px;
-  background: #eff6ff;
-}
-.cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.card-body {
-  padding: 14px 16px 16px;
-}
-.card-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  color: #303133;
-  line-height: 1.4;
-}
-.author,
-.summary,
-.counts {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: #909399;
-}
-.summary {
-  color: #606266;
-  display: flex;
-  gap: 12px;
-}
-.counts {
-  display: flex;
-  gap: 12px;
 }
 .pager {
   margin-top: 28px;

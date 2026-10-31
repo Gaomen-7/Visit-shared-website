@@ -209,6 +209,36 @@ class SeedIntegrityApiTest extends IntegrationTestBase {
         }
     }
 
+    // ------------------------------------------------------- 轮播种子（H1）
+
+    /**
+     * 种子轮播：2–3 条启用项、覆盖 ARTICLE / DESTINATION 两种 target_type、
+     * img_url 留空走占位图，目标全部指向仍存在且未删的种子对象。
+     */
+    @Test
+    void seedCarouselCoversBothTargetTypesWithPlaceholderImages() throws Exception {
+        replaySeed();
+
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT id, img_url, target_type, target_id, sort, status, deleted"
+                        + " FROM carousel ORDER BY sort ASC, id ASC");
+        assertThat(rows.size()).isBetween(2, 3);
+
+        assertThat(rows).extracting(row -> row.get("target_type"))
+                .contains("ARTICLE", "DESTINATION");
+        for (Map<String, Object> row : rows) {
+            assertThat(row.get("img_url")).isNull();
+            assertThat(((Number) row.get("status")).intValue()).isEqualTo(1);
+            assertThat(((Number) row.get("deleted")).intValue()).isZero();
+
+            long targetId = ((Number) row.get("target_id")).longValue();
+            String table = "ARTICLE".equals(row.get("target_type")) ? "article" : "destination";
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM " + table + " WHERE id = ? AND deleted = 0",
+                    Integer.class, targetId)).isEqualTo(1);
+        }
+    }
+
     // ---------------------------------------------------------------- 工具
 
     private void assertCountsMatchRecords(long articleId) throws Exception {
@@ -238,6 +268,7 @@ class SeedIntegrityApiTest extends IntegrationTestBase {
         totals.put("like", jdbc.queryForObject("SELECT COUNT(*) FROM like_record", Integer.class));
         totals.put("collect", jdbc.queryForObject("SELECT COUNT(*) FROM collect_record", Integer.class));
         totals.put("comment", jdbc.queryForObject("SELECT COUNT(*) FROM comment", Integer.class));
+        totals.put("carousel", jdbc.queryForObject("SELECT COUNT(*) FROM carousel", Integer.class));
         return totals;
     }
 

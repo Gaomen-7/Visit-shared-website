@@ -22,4 +22,31 @@
         ORDER BY c.create_time ASC, c.id ASC
     </select>
 
+    <!--
+      后台评论巡查分页（AD2）：后台全集原则——不过滤 c.deleted，也不过滤 a.deleted，
+      已删评论与挂在已删攻略下的评论都留在列表里并带旗标供溯源。
+      LEFT JOIN 保证作者或攻略行缺失时评论本身仍不丢行；排序按发表时间倒序（最新在上）。
+    -->
+    <select id="selectAdminPage" resultType="com.travelshare.admin.vo.AdminCommentCardVO">
+        SELECT c.id          AS id,
+               c.content     AS content,
+               u.nickname    AS authorNickname,
+               u.username    AS authorUsername,
+               a.id          AS articleId,
+               a.title       AS articleTitle,
+               a.status      AS articleStatus,
+               a.deleted     AS articleDeleted,
+               c.deleted     AS deleted,
+               c.create_time AS createTime
+        FROM comment c
+        LEFT JOIN user u ON u.id = c.user_id
+        LEFT JOIN article a ON a.id = c.article_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                c.content LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
 </mapper>

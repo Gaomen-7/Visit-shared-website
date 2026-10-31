@@ -103,6 +103,18 @@
 
     <build>
         <plugins>
+            <!-- 显式固定编译版本为 17：外部 settings.xml 的 jdk-1.8 激活 profile 会把
+                 maven.compiler.source/target 压回 1.8，导致 JDK 17 语法（如 switch 表达式）
+                 在干净构建中编译失败。插件级配置优先于 profile 属性。 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <source>17</source>
+                    <target>17</target>
+                    <release>17</release>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

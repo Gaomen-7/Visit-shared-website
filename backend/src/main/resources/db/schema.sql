@@ -116,3 +116,23 @@ CREATE TABLE IF NOT EXISTS `comment` (
     KEY `idx_comment_user` (`user_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '一级评论表';
 
+-- ---------------------------------------------------------------------------
+-- 轮播管理模块（H1）：carousel
+-- ---------------------------------------------------------------------------
+-- 后台动作的可执行对象选择器口径：target_type 只存 ARTICLE / DESTINATION 两值，
+-- target_id 指向对应表主键，不存自由文本外链；图片可空，缺失时前台走占位图。
+-- 排序值列建索引：首页轮播按 sort 升序取数。
+CREATE TABLE IF NOT EXISTS `carousel` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `img_url`     VARCHAR(255)    DEFAULT NULL COMMENT '轮播图相对 URL，可空（缺失前台走占位图）',
+    `target_type` VARCHAR(20)     NOT NULL COMMENT '跳转目标类型：ARTICLE / DESTINATION',
+    `target_id`   BIGINT UNSIGNED NOT NULL COMMENT '跳转目标主键',
+    `sort`        INT             NOT NULL DEFAULT 0 COMMENT '排序值，升序',
+    `status`      TINYINT         NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用',
+    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除旗标',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_carousel_sort` (`sort`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '首页轮播表';
+

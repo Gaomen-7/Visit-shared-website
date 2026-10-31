@@ -34,6 +34,12 @@ abstract class ArticleTestSupport extends IntegrationTestBase {
                 3, 1000, APPROVED, null, 0, 0, 0, 0, 0, createTime);
     }
 
+    /** 指定目的地的前台可见夹具（目的地删除保护用例：验证「仍挂着未删除攻略」）。 */
+    protected long insertApprovedAt(long userId, long destinationId, String title) {
+        return insertArticle(userId, destinationId, title, "正文内容", "正文内容", null,
+                3, 1000, APPROVED, null, 0, 0, 0, 0, 0, "2026-10-01 09:00:00");
+    }
+
     /** 指定状态的默认夹具，用于可见性判据。 */
     protected long insertWithStatus(long userId, String title, int status, String rejectReason) {
         return insertArticle(userId, 1L, title, "正文内容", "正文内容", null,
