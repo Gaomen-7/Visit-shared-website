@@ -17,7 +17,7 @@
 - **里程碑（M）**：只做验收，不产出代码；FSR §6 的 CP1 / CP2 / CP3 是硬闸门。
 - 实现票收口一律 `/code-review`（Standards + Spec 双轴）；单票内部按 `/tdd` 红绿推进。
 
-## 2. 已完成基线（2026-10-30 实测）
+## 2. 已完成基线（最近实测 2026-10-31）
 
 | 已完成 | 证据 |
 | --- | --- |
@@ -35,7 +35,11 @@
 - **真实 UI 演示**：headless Chrome 走 Vite dev server，逐态截图 14 张（待审作者预览 / 通过游客可见 / 下架游客 404 / 我的发布含下架原因 / 恢复后可见）。前端展示口径（预览横幅、浏览量不计数、互动按钮整组隐藏、五态徽标、理由就地展示）与后端一致。
 - **回归**：后端 141 tests / 前端 19 tests 全绿；演示数据已清理，库内 18 篇攻略 / 8 用户回到种子集。
 
-M2 只依赖 A3，A3 已于 article-authoring 交付，故本里程碑当场可验并当场达成。**M3 的七条硬依赖（AD1–AD4 / DST1 / H2 / A2 / A6 / U1）中，只剩 admin 与 destination-home 两片未开工**——M2 通过不再是瓶颈。
+M2 只依赖 A3，A3 已于 article-authoring 交付，故本里程碑当场可验并当场达成。**M3 的七条硬依赖（AD1–AD4 / DST1 / H2 / A2 / A6 / U1）中，只剩 admin 与 destination-home 两片未开工**——M2 通过不再是瓶颈。（2026-10-31 补记：这两片已随 admin-console 模块一并落线，M3 硬依赖全部满足，见下。）
+
+**已落回主线的模块（2026-10-31）：admin-console（AD1 + AD2 + AD3 + AD4 + DST1 + H1 + H2 —— P0 实现主线收官）** —— 一次性交付 /api/admin 六组管理接口（用户 / 评论 / 标签 / 目的地 / 轮播 / 看板，ADMIN 档）、目的地聚合页分页 `/api/destination/{id}/article/page` 与首页四区块取数 `/api/home`（公开档）；carousel 第九表 + INSERT IGNORE 幂等种子（3 条启用项覆盖两种 target_type、img_url 留空走占位图、仓库零图片二进制）；前端后台壳 + 七子页（ECharts 看板为 /admin 默认首屏）、首页四区块 + 搜索框、`/destination/:id` 聚合页；临时 ADMIN 探针移除，三档鉴权断言迁到真实管理接口。单独 commit `66e7b56` 合入 `main`，实测后端 187 tests / 前端 61 tests / vue-tsc + build 全绿；spec 与票已删，代码与测试是唯一事实源。业务表：P0 九张齐（carousel 为本模块新增）。
+
+**M3 就绪（2026-10-31 实测）** —— M3（CP2 核心闭环）全部硬依赖（A2 / A6 / U1 / AD1–AD4 / DST1 / H2 / M2）均已交付：main 从零复跑后端 187 / 前端 61 / vue-tsc + build 全绿，工作树干净。M3 本身是验收节点（`code-review` 汇总审查，判据「P0 全部可演示；不通过则整体放弃 P1」），不产出代码；建议审查范围 = 骨架之后的全部实现增量 `dbe3159..66e7b56`（auth-account `9cf2a19` / article-read `55177bc` / article-authoring `cdc3767` / interact `774ce98` / admin-console `66e7b56`），对照 SRS §2–§3 验收判据与 GDD 四件套。M3 通过后解锁 V1 / V2 验收与 P1 闸门裁决（P1 增强模块的出生地）。
 
 **已落回主线的模块（2026-10-30）：interact（A4 + A5 + A6 半边）** —— 一次性交付 like_record / collect_record / comment 三表、点赞与收藏写路径（唯一索引防重 + 同事务计数同步 + 取消即物理删行）、一级评论（读公开 / 写登录、正序分页、自删逻辑删留库）、个人中心三列表（仅前台可见过滤），以及详情页三个按钮的真动作与评论区的落地；种子重写为「计数列 = 记录行数」的恒等口径。实测后端 141 tests / 前端 19 tests / 前端 build 全绿；A4、A5、A6 三个节点闭环（A6 的「我的发布」半边已于 article-authoring 交付）。
 
