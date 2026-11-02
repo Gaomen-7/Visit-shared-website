@@ -2,6 +2,11 @@ spring:
   datasource:
     # 测试库独立于开发库（travel_share），首次连接自动建库；建表与种子脚本与开发库同一份。
     url: jdbc:mysql://127.0.0.1:3307/travel_share_test?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  # 测试用独立逻辑库（开发库是 0）：跑测试的 flushDb 不可能清掉开发环境缓存。
+  redis:
+    database: 1
+    connect-timeout: 500ms
+    timeout: 500ms
   sql:
     init:
       mode: always

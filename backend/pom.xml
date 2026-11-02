@@ -77,6 +77,11 @@
             <artifactId>jsoup</artifactId>
             <version>${jsoup.version}</version>
         </dependency>
+        <!-- P1 Redis 收窄版（FR-CACHE-01）：Token 黑名单与首页热门缓存；版本由 Spring Boot 2.7.18 托管 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <!-- 在线接口文档（方案 §6.1 Knife4j 选型） -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>

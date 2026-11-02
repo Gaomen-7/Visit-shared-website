@@ -43,7 +43,7 @@ HTTP 状态码对齐，body 恒为 `{code, message, data}` 且 code 与 HTTP 状
 
 - JWT 自定义拦截器 + jjwt（SRS §8 定案）：校验 Token → 解析入 ThreadLocal → 路径级角色判断（管理端校验 role=ADMIN）。
 - 登录成功**按角色落地**：ADMIN → `/admin`，USER → 首页；跳登录页时记录来源路由，登录成功后**回跳**。
-- 登出 = 前端清 Pinia + localStorage（无服务端会话）；token 2h 自然过期。P0 禁用 / 重置密码 / 改密码均**不强制失效在途 token**（至多 2h 随过期失效）；P1 收窄版以 Redis Token 黑名单实现三动作立即失效（规则见 §7.3，裁决见 [ADR-0002](adr/0002-P1闸门裁决.md)）。
+- 登出 = 前端清 Pinia + localStorage（无服务端会话）；token 2h 自然过期。无黑名单时禁用 / 重置密码 / 改密码均不强制失效在途 token（至多 2h 随过期失效）；P1 收窄版**已实现**：Redis Token 黑名单使三动作立即失效（规则见 §7.3，裁决见 [ADR-0002](adr/0002-P1闸门裁决.md)）。
 - 未登录点互动入口 → 跳登录页（登录后回跳原页面）。
 
 ### 0.4 图片与上传

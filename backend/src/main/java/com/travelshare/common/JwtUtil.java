@@ -55,6 +55,21 @@ public class JwtUtil {
     }
 
     /**
+     * token 剩余有效期（秒，向上取整）。登录登记与黑名单写入以它为唯一 TTL 来源，
+     * 因此自定义存活时长的临期 token 也自动得到正确的剩余 TTL，无需为测试开重载。
+     */
+    public long remainingValiditySeconds(String token) {
+        Date expiration = Jwts.parserBuilder()
+                .setSigningKey(signingKey)
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .getExpiration();
+        long remainingMillis = expiration.getTime() - System.currentTimeMillis();
+        return remainingMillis <= 0 ? 0 : (remainingMillis + 999) / 1000;
+    }
+
+    /**
      * 校验签名与有效期后返回登录身份；任何不合法 token 抛 {@code JwtException}/{@code IllegalArgumentException}。
      */
     public LoginUser parse(String token) {

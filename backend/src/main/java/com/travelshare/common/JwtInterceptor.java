@@ -13,7 +13,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * 三档鉴权拦截器（HLD §4.2）：取 Token → 校验签名与有效期 → userId/role 入 ThreadLocal → 路径级角色判断。
+ * 三档鉴权拦截器（HLD §4.2）：取 Token → 查黑名单 → 校验签名与有效期 → userId/role 入 ThreadLocal → 路径级角色判断。
+ *
+ * <p>黑名单（FR-CACHE-01）命中即视为未登录，走既有 401 分支；Redis 降级时黑名单
+ * 查询返回未命中，token 回到「至多 2h 自然过期」的 P0 口径。
  *
  * <p>规则：
  * <ul>
@@ -41,10 +44,12 @@ public class JwtInterceptor implements HandlerInterceptor {
             "/api/home/destination/hot");
 
     private final JwtUtil jwtUtil;
+    private final TokenRegistry tokenRegistry;
     private final ObjectMapper objectMapper;
 
-    public JwtInterceptor(JwtUtil jwtUtil, ObjectMapper objectMapper) {
+    public JwtInterceptor(JwtUtil jwtUtil, TokenRegistry tokenRegistry, ObjectMapper objectMapper) {
         this.jwtUtil = jwtUtil;
+        this.tokenRegistry = tokenRegistry;
         this.objectMapper = objectMapper;
     }
 
@@ -87,6 +92,10 @@ public class JwtInterceptor implements HandlerInterceptor {
 
     private LoginUser tryParse(String token) {
         if (token == null || token.isEmpty()) {
+            return null;
+        }
+        // 先查黑名单：被禁用 / 重置密码 / 改密作废的 token 与无效 token 同档（401）。
+        if (tokenRegistry.isBlacklisted(token)) {
             return null;
         }
         try {

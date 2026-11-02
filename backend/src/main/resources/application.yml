@@ -19,6 +19,15 @@ spring:
     url: jdbc:mysql://127.0.0.1:3307/travel_share?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: root
     password: "Travel@2026"
+  # P1 Redis（FR-CACHE-01）：地址 / 端口 / 逻辑库 / 超时全部配置化，换机器只改配置。
+  # Lettuce 惰性连接：Redis 没启动时应用照常启动，请求期连接失败走统一降级封装。
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    # 降级必须快：Redis 假死时不能把请求长时间挂起。
+    connect-timeout: 500ms
+    timeout: 500ms
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
@@ -43,6 +52,9 @@ app:
     # 演示项目配置化；真实项目应从环境变量注入。
     secret: travel-share-graduation-design-jwt-secret-key-2026-change-in-production
     expire-hours: 2
+  cache:
+    # 首页热门攻略缓存 TTL（GDD §7.3：5 分钟）；测试可用短 TTL 覆盖。
+    home-hot-ttl-seconds: 300
 
 knife4j:
   enable: true

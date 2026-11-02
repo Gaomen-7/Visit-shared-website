@@ -14,6 +14,7 @@ import com.travelshare.auth.vo.LoginVO;
 import com.travelshare.auth.vo.RegisterVO;
 import com.travelshare.common.BizException;
 import com.travelshare.common.JwtUtil;
+import com.travelshare.common.TokenRegistry;
 
 @Service
 public class AuthService {
@@ -23,11 +24,14 @@ public class AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final TokenRegistry tokenRegistry;
 
-    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+                       TokenRegistry tokenRegistry) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.tokenRegistry = tokenRegistry;
     }
 
     /**
@@ -73,6 +77,8 @@ public class AuthService {
         }
 
         String token = jwtUtil.generateToken(user.getId(), user.getRole());
+        // 登录登记（FR-CACHE-01）：Redis 不可用时静默跳过，登录本身不受影响。
+        tokenRegistry.register(token, user.getId());
         return new LoginVO(token, user.getId(), user.getUsername(), user.getNickname(),
                 user.getAvatar(), user.getRole());
     }

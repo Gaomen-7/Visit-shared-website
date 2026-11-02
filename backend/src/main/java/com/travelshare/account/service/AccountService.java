@@ -11,16 +11,19 @@ import com.travelshare.account.entity.User;
 import com.travelshare.account.mapper.UserMapper;
 import com.travelshare.account.vo.UserProfileVO;
 import com.travelshare.common.BizException;
+import com.travelshare.common.TokenRegistry;
 
 @Service
 public class AccountService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final TokenRegistry tokenRegistry;
 
-    public AccountService(UserMapper userMapper, PasswordEncoder passwordEncoder) {
+    public AccountService(UserMapper userMapper, PasswordEncoder passwordEncoder, TokenRegistry tokenRegistry) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
+        this.tokenRegistry = tokenRegistry;
     }
 
     public UserProfileVO getProfile(Long userId) {
@@ -47,7 +50,8 @@ public class AccountService {
     }
 
     /**
-     * 改密只更新凭证；在途 token 不强制失效（GDD 0.3 定案，立即失效属 P1 Redis 黑名单）。
+     * 改密更新凭证，并让该用户全部在途 token 立即 401（FR-CACHE-01）——
+     * 怀疑账号被盗时改密能立刻止损。Redis 不可用时该失效动作静默跳过，改密本身照常成功。
      */
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
@@ -58,6 +62,7 @@ public class AccountService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
                 .set(User::getPassword, passwordEncoder.encode(request.getNewPassword())));
+        tokenRegistry.invalidateAll(userId);
     }
 
     private User requireUser(Long userId) {

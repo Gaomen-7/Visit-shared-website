@@ -6,6 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -42,6 +44,13 @@ public abstract class IntegrationTestBase {
     protected ObjectMapper objectMapper;
 
     /**
+     * Redis 测试库（逻辑库 1，见 application-test.yml）。降级用例（指向坏地址）里
+     * flush 会失败，但那些用例本来就不依赖缓存状态，静默跳过即可。
+     */
+    @Autowired
+    protected StringRedisTemplate redisTemplate;
+
+    /**
      * 每个测试前清掉测试侧产生的数据，保留可复用的基础种子（admin、目的地、标签）。
      *
      * <p>种子攻略依赖种子作者用户，而作者用户与其他测试用户同属 USER 角色、无法按角色区分；
@@ -68,6 +77,16 @@ public abstract class IntegrationTestBase {
         jdbc.update("DELETE FROM user WHERE username <> 'admin'");
         // 默认的 HttpURLConnection 在「流式 multipart + 401」时抛 HttpRetryException，换成 Apache HttpClient。
         rest.getRestTemplate().setRequestFactory(new HttpComponentsClientHttpRequestFactory());
+        resetRedis();
+    }
+
+    /** 清空 Redis 测试逻辑库：token 登记与黑名单不跨用例残留。 */
+    private void resetRedis() {
+        try (RedisConnection connection = redisTemplate.getConnectionFactory().getConnection()) {
+            connection.flushDb();
+        } catch (RuntimeException ignored) {
+            // 降级用例（Redis 指向坏地址）的预期路径。
+        }
     }
 
     protected HttpHeaders jsonHeaders() {
@@ -107,6 +126,14 @@ public abstract class IntegrationTestBase {
                 "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}", null);
         assertThat(register.getStatusCodeValue()).isEqualTo(200);
 
+        ResponseEntity<String> login = postJson("/api/auth/login",
+                "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}", null);
+        assertThat(login.getStatusCodeValue()).isEqualTo(200);
+        return body(login).path("data").path("token").asText();
+    }
+
+    /** 已注册账号再次登录，返回新 token；登录失败直接让测试失败。 */
+    protected String login(String username, String password) throws Exception {
         ResponseEntity<String> login = postJson("/api/auth/login",
                 "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}", null);
         assertThat(login.getStatusCodeValue()).isEqualTo(200);

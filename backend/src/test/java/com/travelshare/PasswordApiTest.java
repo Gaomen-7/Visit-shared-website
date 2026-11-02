@@ -24,7 +24,7 @@ class PasswordApiTest extends IntegrationTestBase {
     }
 
     @Test
-    void changePasswordSwitchesCredentialsButKeepsIssuedTokenUsable() throws Exception {
+    void changePasswordSwitchesCredentialsAndInvalidatesIssuedToken() throws Exception {
         String token = registerAndLogin("pwduser3", "123456");
 
         ResponseEntity<String> change = putJson("/api/user/password",
@@ -39,7 +39,7 @@ class PasswordApiTest extends IntegrationTestBase {
                 "{\"username\":\"pwduser3\",\"password\":\"newpass9\"}", null);
         assertThat(newLogin.getStatusCodeValue()).isEqualTo(200);
 
-        // 定案：改密不强制失效在途 token。
-        assertThat(getWithToken("/api/user/profile", token).getStatusCodeValue()).isEqualTo(200);
+        // P1 FR-CACHE-01：改密后在途 token 立即失效（401）。
+        assertErrorEnvelope(getWithToken("/api/user/profile", token), 401);
     }
 }

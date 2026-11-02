@@ -17,6 +17,7 @@ import com.travelshare.admin.dto.UserPageQuery;
 import com.travelshare.admin.vo.AdminUserCardVO;
 import com.travelshare.common.BizException;
 import com.travelshare.common.PageResult;
+import com.travelshare.common.TokenRegistry;
 
 /**
  * 后台用户治理：分页巡查、禁用/启用、重置密码、角色分配（spec 实现定案 #4）。
@@ -36,10 +37,12 @@ public class AdminUserService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final TokenRegistry tokenRegistry;
 
-    public AdminUserService(UserMapper userMapper, PasswordEncoder passwordEncoder) {
+    public AdminUserService(UserMapper userMapper, PasswordEncoder passwordEncoder, TokenRegistry tokenRegistry) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
+        this.tokenRegistry = tokenRegistry;
     }
 
     public PageResult<AdminUserCardVO> page(UserPageQuery query) {
@@ -66,7 +69,10 @@ public class AdminUserService {
         return new PageResult<>(records, result.getTotal(), result.getPages());
     }
 
-    /** 禁用 / 启用。禁用后登录被拒；在途 token 不立即失效（P0 无黑名单）。 */
+    /**
+     * 禁用 / 启用。禁用后登录被拒，且该用户全部在途 token 立即 401（FR-CACHE-01）；
+     * 启用不做黑名单撤销——被禁用的 token 已作废，恢复后重新登录即可。
+     */
     @Transactional
     public void changeStatus(Long operatorId, Long userId, Integer status) {
         if (status == null || (status != 0 && status != 1)) {
@@ -77,9 +83,12 @@ public class AdminUserService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
                 .set(User::getStatus, status));
+        if (status == 0) {
+            tokenRegistry.invalidateAll(userId);
+        }
     }
 
-    /** 重置为固定默认密码；结果带回前端供反馈明示。 */
+    /** 重置为固定默认密码；结果带回前端供反馈明示。重置后该用户全部在途 token 立即 401（FR-CACHE-01）。 */
     @Transactional
     public String resetPassword(Long operatorId, Long userId) {
         requireUserId(userId);
@@ -90,6 +99,7 @@ public class AdminUserService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
                 .set(User::getPassword, passwordEncoder.encode(DEFAULT_PASSWORD)));
+        tokenRegistry.invalidateAll(userId);
         return DEFAULT_PASSWORD;
     }
 

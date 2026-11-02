@@ -89,8 +89,8 @@ class UserManagementApiTest extends IntegrationTestBase {
         assertErrorEnvelope(denied, 400);
         assertThat(body(denied).path("message").asText()).contains("禁用");
 
-        // 定案：P0 无黑名单，禁用不立即失效在途 token（至多 2 小时随过期失效）。
-        assertThat(getWithToken("/api/user/profile", token).getStatusCodeValue()).isEqualTo(200);
+        // P1 FR-CACHE-01：禁用后在途 token 立即失效（401），不再等至多 2h 自然过期。
+        assertErrorEnvelope(getWithToken("/api/user/profile", token), 401);
 
         assertThat(putAdmin("/api/admin/user/status", statusJson(id, 1)).getStatusCodeValue())
                 .isEqualTo(200);
