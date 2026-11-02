@@ -15,7 +15,8 @@ import com.travelshare.destination.vo.HomeDestinationVO;
 /**
  * 首页四区块取数（H2，公开档）：轮播、热门攻略 8、最新发布 8、热门目的地 6。
  *
- * <p>四条均为只读取数，无参数；前缀 {@code /api/home} 已在截获器的公开白名单内。
+ * <p>四条均为只读取数，无参数；{@code /api/home} 在截获器里**逐条枚举**放行（不是前缀白名单），
+ * 因此 home 前缀下新增的接口默认落入登录档——推荐接口即如此（见 recommend 模块）。
  * 卡片形态复用前台列表 {@link ArticleCardVO}，不另造首页专用卡片。
  */
 @RestController

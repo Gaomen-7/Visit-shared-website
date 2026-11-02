@@ -8,6 +8,7 @@ import {
   listHotArticles,
   listHotDestinations,
   listLatestArticles,
+  listRecommendArticles,
   type HomeCarousel,
   type HomeDestination,
 } from '@/api/home'
@@ -22,6 +23,7 @@ const carousels = ref<HomeCarousel[]>([])
 const hotArticles = ref<ArticleCard[]>([])
 const latestArticles = ref<ArticleCard[]>([])
 const hotDestinations = ref<HomeDestination[]>([])
+const recommendArticles = ref<ArticleCard[]>([])
 const keyword = ref('')
 
 onMounted(async () => {
@@ -36,6 +38,12 @@ onMounted(async () => {
   hotArticles.value = hotData
   latestArticles.value = latestData
   hotDestinations.value = destinationData
+
+  // 猜你喜欢只对已登录用户取数：游客根本不发起该请求（不进上面的 Promise 链）；
+  // 请求失败时该区块为空，其余区块不受影响（沿用逐区块容错）。
+  if (auth.isLoggedIn) {
+    recommendArticles.value = await listRecommendArticles().catch(() => [] as ArticleCard[])
+  }
 })
 
 /** 搜索框提交：跳转攻略列表并把关键词作为查询参数带上。 */
@@ -54,6 +62,8 @@ function openCarousel(item: HomeCarousel) {
 }
 
 function logout() {
+  // 登录态变了，推荐内容就该跟着变：清掉已渲染的推荐，避免下一个游客看到上一个用户的推荐。
+  recommendArticles.value = []
   auth.clear()
   router.replace('/')
 }
@@ -116,6 +126,13 @@ function logout() {
           <router-link class="more" to="/articles">查看更多</router-link>
         </div>
         <ArticleCardGrid :records="hotArticles" />
+      </section>
+
+      <section v-if="recommendArticles.length" class="block">
+        <div class="block-head">
+          <h2>猜你喜欢</h2>
+        </div>
+        <ArticleCardGrid :records="recommendArticles" />
       </section>
 
       <section v-if="latestArticles.length" class="block">

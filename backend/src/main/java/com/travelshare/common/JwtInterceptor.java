@@ -1,6 +1,7 @@
 package com.travelshare.common;
 
 import java.io.IOException;
+import java.util.Set;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -27,6 +28,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class JwtInterceptor implements HandlerInterceptor {
 
     private static final String BEARER_PREFIX = "Bearer ";
+
+    /**
+     * 首页公开读接口：**逐条枚举**（fail-closed），不按 {@code /api/home/} 前缀放行。
+     * 首页是全站流量最大的入口，前缀匹配是 fail-open（新增即公开），逐条枚举保证
+     * home 前缀下新增的接口默认落到登录档（HLD §4.2）。
+     */
+    private static final Set<String> PUBLIC_HOME_PATHS = Set.of(
+            "/api/home/carousel",
+            "/api/home/article/hot",
+            "/api/home/article/latest",
+            "/api/home/destination/hot");
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
@@ -99,8 +111,11 @@ public class JwtInterceptor implements HandlerInterceptor {
         if (path.startsWith("/api/auth/")) {
             return true;
         }
-        if (path.startsWith("/api/destination/") || path.startsWith("/api/home/")
-                || path.startsWith("/api/tag/")) {
+        if (path.startsWith("/api/destination/") || path.startsWith("/api/tag/")) {
+            return true;
+        }
+        // 首页白名单逐条枚举（fail-closed）：只放行四条既有只读接口，新增的 home 接口默认需登录。
+        if (PUBLIC_HOME_PATHS.contains(path) && "GET".equalsIgnoreCase(method)) {
             return true;
         }
         // /api/comment 读公开、写登录（HLD §4.2）：评论列表是公开详情页的一部分，游客可见。

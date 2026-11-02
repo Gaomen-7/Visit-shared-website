@@ -10,6 +10,7 @@ import {
   listHotArticles,
   listLatestArticles,
   listHotDestinations,
+  listRecommendArticles,
 } from './home'
 
 const Blank = defineComponent({ render: () => null })
@@ -149,6 +150,34 @@ describe('首页四区块 api 请求形态', () => {
     expect(data).toHaveLength(1)
     expect(data[0].name).toBe('三亚')
     expect(data[0].articleCount).toBe(3)
+  })
+
+  it('猜你喜欢：路径为 /home/article/recommend，解包后即响应 data 字段', async () => {
+    const seen: URL[] = []
+    server.use(
+      mockHttp.get('http://localhost:3000/api/home/article/recommend', ({ request }) => {
+        seen.push(new URL(request.url))
+        return HttpResponse.json({ code: 200, message: 'success', data: [card] })
+      }),
+    )
+
+    const data = await listRecommendArticles()
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0].pathname).toBe('/api/home/article/recommend')
+    expect(seen[0].search).toBe('')
+    expect(data).toHaveLength(1)
+    expect(data[0].title).toBe('三亚五日自由行')
+  })
+
+  it('猜你喜欢：后端返回空数组时正常返回空数组而不是抛错', async () => {
+    server.use(
+      mockHttp.get('http://localhost:3000/api/home/article/recommend', () =>
+        HttpResponse.json({ code: 200, message: 'success', data: [] }),
+      ),
+    )
+
+    await expect(listRecommendArticles()).resolves.toEqual([])
   })
 })
 

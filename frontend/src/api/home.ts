@@ -38,3 +38,8 @@ export async function listLatestArticles(): Promise<ArticleCard[]> {
 export async function listHotDestinations(): Promise<HomeDestination[]> {
   return (await http.get('/home/destination/hot')) as unknown as HomeDestination[]
 }
+
+/** 猜你喜欢：登录用户的个性化推荐（登录档）；游客态由首页按登录态分支跳过请求。 */
+export async function listRecommendArticles(): Promise<ArticleCard[]> {
+  return (await http.get('/home/article/recommend')) as unknown as ArticleCard[]
+}

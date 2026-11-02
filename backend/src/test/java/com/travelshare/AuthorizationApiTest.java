@@ -2,6 +2,8 @@ package com.travelshare;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -53,6 +55,35 @@ class AuthorizationApiTest extends IntegrationTestBase {
     @Test
     void adminProbeEndpointIsRetired() throws Exception {
         assertThat(getWithToken("/api/admin/ping", adminToken()).getStatusCodeValue()).isEqualTo(404);
+    }
+
+    /**
+     * 票 01：首页白名单改逐条枚举后，home 前缀下未枚举的路径默认落入登录档（fail-closed）。
+     * 无 token 在拦截器就被拒（401 统一信封），带 token 才走到路由层（路径不存在 → 404）。
+     */
+    @Test
+    void unlistedHomePathFallsIntoLoginTier() throws Exception {
+        assertErrorEnvelope(getWithToken("/api/home/probe", null), 401);
+        assertThat(getWithToken("/api/home/probe", registerAndLogin("home_probe_user", "123456"))
+                .getStatusCodeValue()).isEqualTo(404);
+    }
+
+    /** 票 01 关键回归：逐条枚举的四条既有首页接口仍公开——游客、USER、ADMIN 三种身份全部 200。 */
+    @Test
+    void enumeratedHomePathsStayPublicForGuestUserAndAdmin() throws Exception {
+        List<String> publicHomePaths = List.of(
+                "/api/home/carousel",
+                "/api/home/article/hot",
+                "/api/home/article/latest",
+                "/api/home/destination/hot");
+        String userToken = registerAndLogin("home_whitelist_user", "123456");
+        String adminToken = adminToken();
+
+        for (String path : publicHomePaths) {
+            assertThat(getWithToken(path, null).getStatusCodeValue()).isEqualTo(200);
+            assertThat(getWithToken(path, userToken).getStatusCodeValue()).isEqualTo(200);
+            assertThat(getWithToken(path, adminToken).getStatusCodeValue()).isEqualTo(200);
+        }
     }
 
     @Test

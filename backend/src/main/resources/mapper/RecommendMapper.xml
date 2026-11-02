@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.recommend.mapper.RecommendMapper">
+
+    <!--
+      推荐卡片形态复用前台列表 ArticleCardVO（不另造推荐专用卡片）。
+      可见性条件跨命名空间 include ArticleMapper 的 frontVisible 片段——唯一事实源在那里，
+      推荐模块不内联第二份（status = 通过 且 deleted = 0，状态值经 approvedStatus 参数传入）。
+    -->
+    <sql id="cardColumns">
+        SELECT a.id            AS id,
+               a.title         AS title,
+               a.cover_img     AS coverImg,
+               u.nickname      AS authorNickname,
+               a.view_count    AS viewCount,
+               a.like_count    AS likeCount,
+               a.collect_count AS collectCount,
+               a.comment_count AS commentCount,
+               a.days          AS days,
+               a.cost          AS cost,
+               a.create_time   AS createTime
+        FROM article a
+        INNER JOIN user u ON u.id = a.user_id
+    </sql>
+
+    <!-- 排除本人已互动：查询层完成，不先查大量候选再在内存里过滤。 -->
+    <sql id="excludeInteracted">
+        AND NOT EXISTS (
+            SELECT 1 FROM like_record lr
+            WHERE lr.user_id = #{userId} AND lr.article_id = a.id
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM collect_record cr
+            WHERE cr.user_id = #{userId} AND cr.article_id = a.id
+        )
+    </sql>
+
+    <!-- 最热公式（GDD §0.5）：like + collect 之和 DESC、view_count DESC、id DESC，与站内最热列表同口径。 -->
+    <sql id="hotOrder">
+        ORDER BY (a.like_count + a.collect_count) DESC, a.view_count DESC, a.id DESC
+    </sql>
+
+    <!-- 信号采集：90 天窗口内的点赞记录 → 攻略标签并集（标签逻辑删后不再作为信号）。 -->
+    <select id="selectLikedSignalTagIds" resultType="java.lang.Long">
+        SELECT DISTINCT atg.tag_id
+        FROM like_record lr
+        INNER JOIN article_tag atg ON atg.article_id = lr.article_id
+        INNER JOIN tag t ON t.id = atg.tag_id AND t.deleted = 0
+        WHERE lr.user_id = #{userId}
+          AND lr.create_time &gt;= #{since}
+    </select>
+
+    <select id="selectCollectedSignalTagIds" resultType="java.lang.Long">
+        SELECT DISTINCT atg.tag_id
+        FROM collect_record cr
+        INNER JOIN article_tag atg ON atg.article_id = cr.article_id
+        INNER JOIN tag t ON t.id = atg.tag_id AND t.deleted = 0
+        WHERE cr.user_id = #{userId}
+          AND cr.create_time &gt;= #{since}
+    </select>
+
+    <!-- 兜底第一级的「全站热门标签 TOP N」：article_tag ⋈ tag 分组计数，仅前台可见攻略参与计数。 -->
+    <select id="selectHotTagIds" resultType="java.lang.Long">
+        SELECT atg.tag_id
+        FROM article_tag atg
+        INNER JOIN tag t ON t.id = atg.tag_id AND t.deleted = 0
+        INNER JOIN article a ON a.id = atg.article_id
+            AND <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+        GROUP BY atg.tag_id
+        ORDER BY COUNT(*) DESC, atg.tag_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectCardsByTags" resultType="com.travelshare.article.vo.ArticleCardVO">
+        <include refid="cardColumns"/>
+        WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+          AND EXISTS (
+              SELECT 1 FROM article_tag atg
+              WHERE atg.article_id = a.id
+                AND atg.tag_id IN
+                <foreach collection="tagIds" item="tagId" open="(" separator="," close=")">
+                    #{tagId}
+                </foreach>
+          )
+        <include refid="excludeInteracted"/>
+        <include refid="hotOrder"/>
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectHotCards" resultType="com.travelshare.article.vo.ArticleCardVO">
+        <include refid="cardColumns"/>
+        WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+        <include refid="excludeInteracted"/>
+        <include refid="hotOrder"/>
+        LIMIT #{limit}
+    </select>
+</mapper>
