@@ -38,6 +38,7 @@
       热门攻略 TOP10：可见性条件复用 ArticleMapper 的 frontVisible 片段（唯一事实源），
       排序复用 GDD §0.5 最热公式：like + collect DESC，并列 view DESC、再 id DESC 破缺。
       热度分即最热公式主键 like_count + collect_count。
+      时间窗为空时不加条件（看板口径）；分析页传入所选范围的时间窗复用同一实现。
     -->
     <select id="selectTopArticles" resultType="com.travelshare.admin.vo.AdminTopArticleVO">
         SELECT a.id            AS id,
@@ -47,6 +48,12 @@
                (a.like_count + a.collect_count) AS heatScore
         FROM article a
         WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+        <if test="start != null">
+            AND a.create_time &gt;= #{start}
+        </if>
+        <if test="endExclusive != null">
+            AND a.create_time &lt; #{endExclusive}
+        </if>
         ORDER BY (a.like_count + a.collect_count) DESC, a.view_count DESC, a.id DESC
         LIMIT 10
     </select>

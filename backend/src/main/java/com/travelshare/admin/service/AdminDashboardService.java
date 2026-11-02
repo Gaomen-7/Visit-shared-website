@@ -47,8 +47,9 @@ public class AdminDashboardService {
         // COUNT 聚合无论表是否为空都返回一行，五个计数缺省为 0。
         ArticleStatusDistributionVO distribution = adminDashboardMapper.selectStatusDistribution();
 
+        // 看板不按时间范围筛选：时间窗传空即维持原口径（实时、全量前台可见）。
         List<AdminTopArticleVO> topArticles =
-                adminDashboardMapper.selectTopArticles(ArticleVisibility.APPROVED);
+                adminDashboardMapper.selectTopArticles(ArticleVisibility.APPROVED, null, null);
 
         return new AdminDashboardOverviewVO(userTotal, articleTotal, todayNewUsers,
                 todayNewArticles, distribution, topArticles);

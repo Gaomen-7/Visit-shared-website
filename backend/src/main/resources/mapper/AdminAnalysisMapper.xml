@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.admin.mapper.AdminAnalysisMapper">
+
+    <!--
+      「全部」范围的起点：未删除全状态攻略的最早 create_time 所在天。
+      计未删除全状态与发布量趋势同一口径（草稿也计），不引入第二套口径。
+    -->
+    <select id="selectEarliestArticleDay" resultType="java.lang.String">
+        SELECT DATE_FORMAT(MIN(create_time), '%Y-%m-%d')
+        FROM article
+        WHERE deleted = 0
+    </select>
+
+    <!--
+      发布量按天分桶：未删除全状态（五态都计），按 create_time 日期分组。
+      区间用 [start, endExclusive)，避免依赖 DATE(create_time) 上的函数索引；
+      只返回有数据的天，无数据的天由 Service 补 0。
+    -->
+    <select id="selectArticleDailyCounts"
+            resultType="com.travelshare.admin.vo.AnalysisDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS day,
+               COUNT(*)                             AS count
+        FROM article
+        WHERE deleted = 0
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{endExclusive}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY day
+    </select>
+
+    <!--
+      注册用户数按天分桶：未删除用户（与看板用户总数同一口径），按 user.create_time 日期分组。
+      区间用 [start, endExclusive)，只返回有数据的天，无数据的天由 Service 补 0。
+    -->
+    <select id="selectUserDailyCounts"
+            resultType="com.travelshare.admin.vo.AnalysisDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS day,
+               COUNT(*)                             AS count
+        FROM user
+        WHERE deleted = 0
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{endExclusive}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY day
+    </select>
+
+    <!--
+      点赞量按天分桶：like_record 无逻辑删除旗标（取消即物理删行），直接按 create_time 分桶。
+      区间语义与趋势其余曲线一致：只返回有数据的天，缺口由 Service 补 0。
+    -->
+    <select id="selectLikeDailyCounts"
+            resultType="com.travelshare.admin.vo.AnalysisDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS day,
+               COUNT(*)                             AS count
+        FROM like_record
+        WHERE create_time &gt;= #{start}
+          AND create_time &lt; #{endExclusive}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY day
+    </select>
+
+    <!-- 收藏量按天分桶：collect_record 同 like_record，取消即删行，无逻辑删除旗标。 -->
+    <select id="selectCollectDailyCounts"
+            resultType="com.travelshare.admin.vo.AnalysisDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS day,
+               COUNT(*)                             AS count
+        FROM collect_record
+        WHERE create_time &gt;= #{start}
+          AND create_time &lt; #{endExclusive}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY day
+    </select>
+
+    <!-- 评论量按天分桶：comment 有逻辑删除旗标，剔除已逻辑删的行。 -->
+    <select id="selectCommentDailyCounts"
+            resultType="com.travelshare.admin.vo.AnalysisDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS day,
+               COUNT(*)                             AS count
+        FROM comment
+        WHERE deleted = 0
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{endExclusive}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY day
+    </select>
+
+    <!--
+      互动率（GDD §7.1）：分子 =（点赞 + 收藏 + 评论总数），分母 = 浏览量总数。
+      统计范围 = 未删除全状态攻略（五态都计，与看板攻略总数同一口径）：三项计数与浏览量
+      都只取挂在未删除攻略上的部分——已删攻略的互动与浏览不进这个比值，否则分子分母不同源。
+      分母为 0 时记 0（在 Service 层判定，DAO 只出原始计数）。
+    -->
+    <select id="selectInteractionTotals"
+            resultType="com.travelshare.admin.vo.AnalysisInteractionTotalsVO">
+        SELECT
+            (SELECT COUNT(*) FROM like_record l
+             JOIN article a ON a.id = l.article_id
+             WHERE a.deleted = 0)                        AS likeTotal,
+            (SELECT COUNT(*) FROM collect_record c
+             JOIN article a ON a.id = c.article_id
+             WHERE a.deleted = 0)                        AS collectTotal,
+            (SELECT COUNT(*) FROM comment cm
+             JOIN article a ON a.id = cm.article_id
+             WHERE a.deleted = 0 AND cm.deleted = 0)     AS commentTotal,
+            (SELECT COALESCE(SUM(a.view_count), 0) FROM article a
+             WHERE a.deleted = 0)                        AS viewTotal
+    </select>
+
+    <!-- 未删除注册用户按 status 分组：1 启用 / 0 禁用。 -->
+    <select id="selectUserStatusDistribution"
+            resultType="com.travelshare.admin.vo.AnalysisUserStatusDistributionVO">
+        SELECT COUNT(CASE WHEN status = 1 THEN 1 END) AS enabled,
+               COUNT(CASE WHEN status = 0 THEN 1 END) AS disabled
+        FROM user
+        WHERE deleted = 0
+    </select>
+
+    <!--
+      活跃用户 TOP10：四项行为数合计 DESC、并列按 user_id ASC 破缺。
+      四项口径：发布攻略数（未删除全状态）+ 点赞数 + 收藏数 + 评论数（剔除已逻辑删）。
+      只列活跃度大于 0 的未删除用户——零行为账号不属于「活跃用户」。
+      派生表先算四项分列，再在派生表上求和排序，避免同一子查询在 SELECT / HAVING / ORDER BY 里重复三遍。
+    -->
+    <select id="selectActiveUsers"
+            resultType="com.travelshare.admin.vo.AnalysisActiveUserVO">
+        SELECT t.userId                                     AS userId,
+               t.nickname                                   AS nickname,
+               t.articleCount                               AS articleCount,
+               t.likeCount                                  AS likeCount,
+               t.collectCount                               AS collectCount,
+               t.commentCount                               AS commentCount,
+               (t.articleCount + t.likeCount
+                   + t.collectCount + t.commentCount)       AS activityScore
+        FROM (
+            SELECT u.id       AS userId,
+                   u.nickname AS nickname,
+                   (SELECT COUNT(*) FROM article a
+                    WHERE a.user_id = u.id AND a.deleted = 0)          AS articleCount,
+                   (SELECT COUNT(*) FROM like_record l
+                    WHERE l.user_id = u.id)                            AS likeCount,
+                   (SELECT COUNT(*) FROM collect_record c
+                    WHERE c.user_id = u.id)                            AS collectCount,
+                   (SELECT COUNT(*) FROM comment cm
+                    WHERE cm.user_id = u.id AND cm.deleted = 0)        AS commentCount
+            FROM user u
+            WHERE u.deleted = 0
+        ) t
+        WHERE (t.articleCount + t.likeCount + t.collectCount + t.commentCount) &gt; 0
+        ORDER BY activityScore DESC, t.userId ASC
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      标签词云（GDD §7.1）：article_tag ⋈ tag 的分组计数，标签未逻辑删；
+      仅前台可见攻略参与计数——可见性条件复用 ArticleMapper.frontVisible 唯一片段，
+      草稿 / 待审 / 驳回 / 下架 / 已删都不进词云。按次数 DESC、并列 tag_id ASC 破缺，取 TOP 30。
+      用结构化标签计数替代正文分词，不引入分词库。
+    -->
+    <select id="selectTagCounts" resultType="com.travelshare.admin.vo.AnalysisTagCountVO">
+        SELECT t.name        AS name,
+               COUNT(*)      AS `value`
+        FROM article_tag atg
+        INNER JOIN tag t ON t.id = atg.tag_id AND t.deleted = 0
+        INNER JOIN article a ON a.id = atg.article_id
+            AND <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+        GROUP BY atg.tag_id, t.name
+        ORDER BY `value` DESC, atg.tag_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      目的地热度（GDD §7.1）：仅前台可见攻略按 destination_id 计数 DESC、并列 destination_id ASC，
+      取 TOP 10。JOIN destination 取名称供图表直接展示，destination_id 为空的攻略不构成「目的地热度」。
+    -->
+    <select id="selectDestinationCounts"
+            resultType="com.travelshare.admin.vo.AnalysisDestinationCountVO">
+        SELECT a.destination_id AS destinationId,
+               d.name           AS name,
+               COUNT(*)         AS `count`
+        FROM article a
+        INNER JOIN destination d ON d.id = a.destination_id
+        WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+        GROUP BY a.destination_id, d.name
+        ORDER BY `count` DESC, a.destination_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      发布时段热力（GDD §7.1）：前台可见攻略按 create_time 的「周几 × 小时」交叉计数。
+      WEEKDAY() 语义为 0 周一 … 6 周日；HOUR() 为 0–23。区间 [start, endExclusive) 对应所选时间范围；
+      只返回有数据的格子，168 格缺口由 Service 补 0。
+    -->
+    <select id="selectActiveHourCounts"
+            resultType="com.travelshare.admin.vo.AnalysisActiveHourCellVO">
+        SELECT WEEKDAY(a.create_time) AS weekday,
+               HOUR(a.create_time)    AS hour,
+               COUNT(*)               AS `count`
+        FROM article a
+        WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+          AND a.create_time &gt;= #{start}
+          AND a.create_time &lt; #{endExclusive}
+        GROUP BY WEEKDAY(a.create_time), HOUR(a.create_time)
+        ORDER BY weekday, hour
+    </select>
+
+    <!--
+      内容画像总览块：前台可见攻略用到的未删除标签种类数 + 覆盖的目的地数（destination_id 非空、去重）。
+      两项都是累计快照，与词云 / 目的地排行同一份可见性口径。
+    -->
+    <select id="selectContentProfileTotals"
+            resultType="com.travelshare.admin.vo.AnalysisContentProfileVO">
+        SELECT
+            (SELECT COUNT(DISTINCT atg.tag_id)
+             FROM article_tag atg
+             INNER JOIN tag t ON t.id = atg.tag_id AND t.deleted = 0
+             INNER JOIN article a ON a.id = atg.article_id
+             WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>) AS tagCount,
+            (SELECT COUNT(DISTINCT a.destination_id)
+             FROM article a
+             WHERE <include refid="com.travelshare.article.mapper.ArticleMapper.frontVisible"/>
+               AND a.destination_id IS NOT NULL)                                           AS destinationCount
+    </select>
+</mapper>

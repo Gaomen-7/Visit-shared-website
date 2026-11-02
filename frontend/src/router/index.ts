@@ -53,6 +53,11 @@ const router = createRouter({
           component: () => import('@/views/admin/DashboardView.vue'),
         },
         {
+          path: 'analysis',
+          name: 'admin-analysis',
+          component: () => import('@/views/admin/AnalysisView.vue'),
+        },
+        {
           path: 'audit',
           name: 'admin-article-audit',
           component: () => import('@/views/admin/ArticleAuditView.vue'),

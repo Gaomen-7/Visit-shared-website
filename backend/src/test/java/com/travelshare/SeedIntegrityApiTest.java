@@ -39,6 +39,12 @@ import com.fasterxml.jackson.databind.JsonNode;
  *   <li>排序名次不因重写漂移：sort=hot 的 id 序列固定，sort=latest 保留「同 create_time 时 id DESC」的破缺样本。</li>
  * </ul>
  *
+ * <p>P1 数据分析（FR-STATS-01）追加两条时间口径不变量：
+ * <ul>
+ *   <li>种子攻略与三类互动记录的 create_time 全部落在「当前往前 30 天」窗口内，且分布在多个天；</li>
+ *   <li>时间整体平移不改变相对先后与间隔——以 id 1 为参照的偏移逐秒等于改动前的硬编码值。</li>
+ * </ul>
+ *
  * <p>种子本身就是幂等脚本（INSERT IGNORE + comment 显式 id），这里额外重放两次验证行数不翻倍。
  */
 class SeedIntegrityApiTest extends IntegrationTestBase {
@@ -66,6 +72,34 @@ class SeedIntegrityApiTest extends IntegrationTestBase {
     /** 最热名次：like+collect DESC、view DESC、id DESC（重写前后不漂移）。 */
     private static final List<Long> EXPECTED_HOT_ORDER = List.of(
             5L, 4L, 3L, 2L, 9L, 1L, 7L, 11L, 6L, 8L, 10L, 12L);
+
+    /**
+     * 以 id 1（原硬编码 2026-10-01 09:00）为参照，各篇 create_time 的偏移（秒）。
+     *
+     * <p>这组常量就是改动前的相对关系：动态平移后必须逐秒不变，
+     * 否则最热名次样本与「最新」同刻破缺样本都会失去意义。
+     */
+    private static final Map<Long, Long> EXPECTED_ARTICLE_OFFSETS = new LinkedHashMap<>();
+
+    static {
+        EXPECTED_ARTICLE_OFFSETS.put(1L, 0L);
+        EXPECTED_ARTICLE_OFFSETS.put(2L, 86400L);
+        EXPECTED_ARTICLE_OFFSETS.put(3L, 172800L);
+        EXPECTED_ARTICLE_OFFSETS.put(4L, 259200L);
+        EXPECTED_ARTICLE_OFFSETS.put(5L, 345600L);
+        EXPECTED_ARTICLE_OFFSETS.put(6L, 432000L);
+        EXPECTED_ARTICLE_OFFSETS.put(7L, 518400L);
+        EXPECTED_ARTICLE_OFFSETS.put(8L, 604800L);
+        EXPECTED_ARTICLE_OFFSETS.put(9L, 691200L);
+        EXPECTED_ARTICLE_OFFSETS.put(10L, 777600L);
+        EXPECTED_ARTICLE_OFFSETS.put(11L, 777600L);
+        EXPECTED_ARTICLE_OFFSETS.put(12L, 950400L);
+        EXPECTED_ARTICLE_OFFSETS.put(13L, 954000L);
+        EXPECTED_ARTICLE_OFFSETS.put(14L, 1036800L);
+        EXPECTED_ARTICLE_OFFSETS.put(15L, 1040400L);
+        EXPECTED_ARTICLE_OFFSETS.put(16L, 1123200L);
+        EXPECTED_ARTICLE_OFFSETS.put(17L, -950400L);
+    }
 
     @Autowired
     private DataSource dataSource;
@@ -190,6 +224,61 @@ class SeedIntegrityApiTest extends IntegrationTestBase {
                             "SELECT COUNT(*) FROM comment WHERE article_id = ? AND deleted = 0",
                             Integer.class, articleId));
         }
+    }
+
+    // ----------------------------- 断言 E：时间平移进近 30 天窗口，趋势图有形状
+
+    @Test
+    void seedTimesLandInRecentWindowWithTrendShape() throws Exception {
+        replaySeed();
+
+        // 攻略：全部落在「当前往前 30 天」窗口内（含边界），且分布在多个不同的天。
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM article WHERE id BETWEEN 1 AND 17"
+                        + " AND (create_time > NOW() OR create_time < DATE_SUB(NOW(), INTERVAL 30 DAY))",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(DISTINCT DATE(create_time)) FROM article WHERE id BETWEEN 1 AND 17",
+                Integer.class)).isGreaterThanOrEqualTo(10);
+
+        // 三类互动记录同样在窗口内，且各跨多个天（趋势折线不只有一根柱子）。
+        for (String table : List.of("like_record", "collect_record", "comment")) {
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM " + table
+                            + " WHERE create_time > NOW()"
+                            + " OR create_time < DATE_SUB(NOW(), INTERVAL 30 DAY)",
+                    Integer.class)).as("%s 越出近 30 天窗口", table).isZero();
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(DISTINCT DATE(create_time)) FROM " + table, Integer.class))
+                    .as("%s 的天分布", table).isGreaterThanOrEqualTo(3);
+        }
+    }
+
+    // ----------------------------- 断言 F：平移不改相对先后与间隔
+
+    @Test
+    void seedRelativeOrderAndIntervalsSurviveTheShift() throws Exception {
+        replaySeed();
+
+        for (Map.Entry<Long, Long> entry : EXPECTED_ARTICLE_OFFSETS.entrySet()) {
+            assertThat(jdbc.queryForObject(
+                    "SELECT TIMESTAMPDIFF(SECOND,"
+                            + " (SELECT create_time FROM article WHERE id = 1), create_time)"
+                            + " FROM article WHERE id = ?", Long.class, entry.getKey()))
+                    .as("article %s 相对 id 1 的偏移", entry.getKey())
+                    .isEqualTo(entry.getValue());
+        }
+
+        // 三张互动记录表内部「最早 → 最晚」的跨度与改动前一致。
+        assertThat(spanSeconds("like_record")).isEqualTo(270000L);
+        assertThat(spanSeconds("collect_record")).isEqualTo(194400L);
+        assertThat(spanSeconds("comment")).isEqualTo(205200L);
+    }
+
+    private long spanSeconds(String table) {
+        return jdbc.queryForObject(
+                "SELECT TIMESTAMPDIFF(SECOND, MIN(create_time), MAX(create_time)) FROM " + table,
+                Long.class);
     }
 
     // ------------------------------------------------------- 种子脚本幂等性

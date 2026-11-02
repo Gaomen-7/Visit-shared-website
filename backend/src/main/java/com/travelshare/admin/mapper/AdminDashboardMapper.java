@@ -31,6 +31,13 @@ public interface AdminDashboardMapper {
     /** 未删除攻略按 status 分组计数（0/1/2/3/4 五项）。 */
     ArticleStatusDistributionVO selectStatusDistribution();
 
-    /** 热门攻略 TOP10：仅前台可见，按最热公式排序（like+collect DESC、view DESC、id DESC）。 */
-    List<AdminTopArticleVO> selectTopArticles(@Param("approvedStatus") int approvedStatus);
+    /**
+     * 热门攻略 TOP10：仅前台可见，按最热公式排序（like+collect DESC、view DESC、id DESC）。
+     *
+     * <p>{@code start}/{@code endExclusive} 为空时不做时间筛选，看板即按此调用（口径不变）；
+     * 分析页传入所选范围的时间窗，复用同一份取数实现，不写第二份聚合。
+     */
+    List<AdminTopArticleVO> selectTopArticles(@Param("approvedStatus") int approvedStatus,
+                                              @Param("start") LocalDateTime start,
+                                              @Param("endExclusive") LocalDateTime endExclusive);
 }

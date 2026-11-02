@@ -55,6 +55,8 @@ app:
   cache:
     # 首页热门攻略缓存 TTL（GDD §7.3：5 分钟）；测试可用短 TTL 覆盖。
     home-hot-ttl-seconds: 300
+    # 数据分析六接口缓存 TTL（spec：10 分钟）；测试可用短 TTL 覆盖观察过期。
+    stats-ttl-seconds: 600
 
 knife4j:
   enable: true

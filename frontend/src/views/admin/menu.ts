@@ -9,6 +9,7 @@ export interface AdminMenuItem {
 
 export const adminMenuItems: AdminMenuItem[] = [
   { path: '/admin/dashboard', label: '数据看板' },
+  { path: '/admin/analysis', label: '数据分析' },
   { path: '/admin/audit', label: '攻略审核' },
   { path: '/admin/users', label: '用户管理' },
   { path: '/admin/comments', label: '评论管理' },
