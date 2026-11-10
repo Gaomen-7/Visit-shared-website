@@ -20,13 +20,17 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 新增性能测试类继承 `IntegrationTestBase`，复用其既有请求助手
-- [ ] 响应耗时用 `System.nanoTime()` 在请求前后取差值测量
-- [ ] 各接口多次采样，输出最小 / 中位 / 最大三个数
-- [ ] 断言阈值为 2000 毫秒，余量策略写在测试注释里
-- [ ] 断言失败时错误消息包含实测值与是哪个接口超了
-- [ ] 测试在真实 MySQL 与真实 Redis 下通过
-- [ ] 全量后端测试仍全绿（既有用例零失败）
-- [ ] 实测值可从测试输出或报告中读出
+- [x] 新增性能测试类继承 `IntegrationTestBase`，复用其既有请求助手
+- [x] 响应耗时用 `System.nanoTime()` 在请求前后取差值测量
+- [x] 各接口多次采样，输出最小 / 中位 / 最大三个数
+- [x] 断言阈值为 2000 毫秒，余量策略写在测试注释里
+- [x] 断言失败时错误消息包含实测值与是哪个接口超了
+- [x] 测试在真实 MySQL 与真实 Redis 下通过
+- [x] 全量后端测试仍全绿（既有用例零失败）
+- [x] 实测值可从测试输出或报告中读出
+
+## Comments
+
+- 2026-11-05 已完成：新增 `ResponseTimeApiTest`，复用 `IntegrationTestBase` 请求助手，`System.nanoTime()` 客户端计时，预热 1 次 + 5 采样取中位值，断言 < 2000ms；实测中位值 列表 3ms / 详情 62ms / 看板 4ms；全量后端 270 tests 全绿。

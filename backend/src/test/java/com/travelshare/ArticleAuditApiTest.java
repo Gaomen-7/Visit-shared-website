@@ -150,6 +150,78 @@ class ArticleAuditApiTest extends ArticleTestSupport {
         assertThat(publicRecordIds(publicList(""))).containsExactly(id);
     }
 
+/**
+ * SRS §1.3 八条边全集的正向覆盖：每条边从该边的起始态出发走一次，断言落库终态、
+ * 理由留痕与前台可见性。负向（边集外逐条拒绝）见
+ * {@link #illegalTransitionsAreRejectedByTheEdgeTable()}。
+ */
+@Test
+void allEightLegalEdgesAreAcceptedOneByOne() throws Exception {
+    long userId = registerWithToken("auditedges");
+    String token = tokenOf(userId);
+
+    // 边① draft → pending（作者提交审核）
+    long edge1 = insertWithStatus2(userId, "边1-草稿提交", DRAFT, null);
+    assertThat(putArticle(edge1, articleJson("submit", "边1-草稿提交", 1L, List.of(1L),
+            "/uploads/c.png", "<p>正文</p>", 3, 1000, DRAFT), token).getStatusCodeValue())
+            .isEqualTo(200);
+    assertThat(statusOf(edge1)).isEqualTo(PENDING);
+
+    // 边② pending → approved（管理员通过，前台立即可见）
+    long edge2 = insertWithStatus2(userId, "边2-待审通过", PENDING, null);
+    assertThat(audit(edge2, "approve", null).getStatusCodeValue()).isEqualTo(200);
+    assertThat(statusOf(edge2)).isEqualTo(APPROVED);
+    assertThat(publicRecordIds(publicList(""))).contains(edge2);
+
+    // 边③ pending → rejected（管理员驳回，理由留痕）
+    long edge3 = insertWithStatus2(userId, "边3-待审驳回", PENDING, null);
+    assertThat(audit(edge3, "reject", "边③驳回理由").getStatusCodeValue()).isEqualTo(200);
+    assertThat(statusOf(edge3)).isEqualTo(REJECTED);
+    assertThat(jdbc.queryForObject("SELECT reject_reason FROM article WHERE id = ?",
+            String.class, edge3)).isEqualTo("边③驳回理由");
+
+    // 边④ rejected → draft（作者编辑存草稿）
+    long edge4 = insertWithStatus2(userId, "边4-驳回转草稿", REJECTED, "旧理由");
+    assertThat(putArticle(edge4, articleJson("saveDraft", "边4-驳回转草稿", 1L, List.of(1L),
+            "/uploads/c.png", "<p>正文</p>", 3, 1000, REJECTED), token).getStatusCodeValue())
+            .isEqualTo(200);
+    assertThat(statusOf(edge4)).isEqualTo(DRAFT);
+
+    // 边⑤ approved → draft（编辑即撤回，前台立即不可见）
+    long edge5 = insertWithStatus2(userId, "边5-通过转草稿", APPROVED, null);
+    assertThat(putArticle(edge5, articleJson("saveDraft", "边5-通过转草稿", 1L, List.of(1L),
+            "/uploads/c.png", "<p>正文</p>", 3, 1000, APPROVED), token).getStatusCodeValue())
+            .isEqualTo(200);
+    assertThat(statusOf(edge5)).isEqualTo(DRAFT);
+    assertErrorEnvelope(getWithToken("/api/article/" + edge5, null), 404);
+
+    // 边⑥ approved → off（管理员下架，理由留痕，前台立即不可见）
+    long edge6 = insertWithStatus2(userId, "边6-通过下架", APPROVED, null);
+    assertThat(audit(edge6, "off", "边⑥下架原因").getStatusCodeValue()).isEqualTo(200);
+    assertThat(statusOf(edge6)).isEqualTo(OFF);
+    assertThat(jdbc.queryForObject("SELECT reject_reason FROM article WHERE id = ?",
+            String.class, edge6)).isEqualTo("边⑥下架原因");
+    assertErrorEnvelope(getWithToken("/api/article/" + edge6, null), 404);
+
+    // 边⑦ off → approved（恢复上架，理由清空，前台立即可见）
+    long edge7 = insertWithStatus2(userId, "边7-下架恢复", OFF, "误判下架");
+    assertThat(audit(edge7, "restore", null).getStatusCodeValue()).isEqualTo(200);
+    assertThat(statusOf(edge7)).isEqualTo(APPROVED);
+    assertThat(jdbc.queryForObject("SELECT reject_reason FROM article WHERE id = ?",
+            String.class, edge7)).isNull();
+    assertThat(publicRecordIds(publicList(""))).contains(edge7);
+
+    // 边⑧ off → draft（作者编辑存草稿，与边④同构）
+    long edge8 = insertWithStatus2(userId, "边8-下架转草稿", OFF, "旧原因");
+    assertThat(putArticle(edge8, articleJson("saveDraft", "边8-下架转草稿", 1L, List.of(1L),
+            "/uploads/c.png", "<p>正文</p>", 3, 1000, OFF), token).getStatusCodeValue())
+            .isEqualTo(200);
+    assertThat(statusOf(edge8)).isEqualTo(DRAFT);
+    // 理由留痕按 SRS §1.3 补充语义 3 保留，作为作者重新编辑的输入；清理由只发生在 submit（边①）。
+    assertThat(jdbc.queryForObject("SELECT reject_reason FROM article WHERE id = ?",
+            String.class, edge8)).isEqualTo("旧原因");
+}
+
     @Test
     void illegalTransitionsAreRejectedByTheEdgeTable() throws Exception {
         long userId = registerWithToken("auditillegal");

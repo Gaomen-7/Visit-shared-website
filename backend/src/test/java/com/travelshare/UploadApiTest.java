@@ -63,6 +63,26 @@ class UploadApiTest extends IntegrationTestBase {
         assertErrorEnvelope(upload(huge, "huge.jpg", "image/jpeg", token), 400);
     }
 
+    /** NFR-04 的边界值实测：恰为 5MB 应通过，超 1 字节应拒绝（阈值两侧各打一发）。 */
+    @Test
+    void exactlyFiveMegabytesIsAcceptedAndOneByteMoreIsRejected() throws Exception {
+        String token = registerAndLogin("boundaryuser", "123456");
+
+        byte[] exact = new byte[5 * 1024 * 1024];
+        exact[0] = (byte) 0xFF;
+        exact[1] = (byte) 0xD8;
+        exact[2] = (byte) 0xFF;
+        ResponseEntity<String> accepted = upload(exact, "exact.jpg", "image/jpeg", token);
+        assertThat(accepted.getStatusCodeValue()).isEqualTo(200);
+        assertThat(body(accepted).path("data").path("url").asText()).startsWith("/uploads/");
+
+        byte[] oneByteMore = new byte[5 * 1024 * 1024 + 1];
+        oneByteMore[0] = (byte) 0xFF;
+        oneByteMore[1] = (byte) 0xD8;
+        oneByteMore[2] = (byte) 0xFF;
+        assertErrorEnvelope(upload(oneByteMore, "one-more.jpg", "image/jpeg", token), 400);
+    }
+
     @Test
     void renamedTextFileIsRejectedEvenWithImageExtensionAndContentType() throws Exception {
         String token = registerAndLogin("fakeimageuser", "123456");
