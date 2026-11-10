@@ -89,6 +89,12 @@ const router = createRouter({
         },
       ],
     },
+    // 生产部署由 Nginx 把未命中的路径回落到 index.html，最终落到这里：站内 404 而不是 Nginx 默认错误页。
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
+    },
   ],
 })
 

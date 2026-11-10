@@ -50,6 +50,46 @@
 - ⚠️ **构建脚本默认被拦**（npm 11 与 pnpm 12 的 install-scripts 安全策略）：`esbuild` 这类带 postinstall 的包会报 `Ignored build scripts`。实测 vite@5 仍可正常跑（`@esbuild/win32-x64` 预编译二进制直接可用，`npx vite --version` → `vite/5.4.21 win32-x64 node-v24.21.0`），**不影响本项目**；若将来某个包确实需要跑 postinstall，用 `npm install-scripts approve <pkg>` / `pnpm approve-builds` 放行
 - 包管理器选择：**npm 与 pnpm 两者都可用**（即便拦构建脚本也能跑通 vite）。工程骨架票（票 05）落地时二选一并把理由写进该票（前端锁文件只能留一个）
 
+## Nginx 1.28.3（2026-11-10 安装）
+
+V3 部署演示环境的前置（站点配置与启停脚本见 `deploy/`）。这是本机唯一一个 Web 服务器进程，演示时监听 80。
+
+- 位置：`F:\dev-tools\nginx-1.28.3`（官方 [nginx.org](https://nginx.org/download/) Windows zip 稳定分支 1.28.3；安装包留档 `F:\dev-tools\downloads\nginx-1.28.3.zip`）
+- 版本实测：`nginx.exe -v` → `nginx version: nginx/1.28.3`；`nginx.exe -t` → `syntax is ok` / `test is successful`
+- 80 端口占用情况：安装前本机**无** 80 端口 LISTENING 进程（`netstat -ano -p TCP` 实测），因此站点直接监听 80，不需要改端口；安装后默认站点经 `http://127.0.0.1/` 实测返回 200 且 `Server: nginx/1.28.3`（验收完已停）
+- ⚠️ Nginx 的 `conf/`、`logs/`、`temp/` 均按**当前工作目录**解析：命令须在 `F:\dev-tools\nginx-1.28.3` 下执行，否则报找不到配置文件
+- 常用命令（cwd = Nginx 根目录）：
+  - 启动：`Start-Process -FilePath '.\nginx.exe' -WorkingDirectory 'F:\dev-tools\nginx-1.28.3'`（或直接双击 `nginx.exe`）
+  - 停止：`.\nginx.exe -s stop` · 重载：`.\nginx.exe -s reload` · 校验：`.\nginx.exe -t`
+  - 带站点配置启动（本项目的正式用法）：见 [deploy/start-demo.ps1](../deploy/start-demo.ps1)
+- 全局只有一个 Nginx 进程：同事先确认 80 未被占用，再启动；`stop-demo.ps1` 负责回收，不留残留
+
+## 本地演示部署（V3，2026-11-10 落地）
+
+演示形态：**一个 Nginx 进程（80）+ 一个后端 jar（8080）**，浏览器侧只有 `http://127.0.0.1/` 一个源。
+
+- 一键起站：`.\deploy\start-demo.ps1`（先起后端 jar 并等 `/api/ping` 健康，再起 Nginx；前置缺失给中文报错且不进入半启动状态）
+- 一键停站：`.\deploy\stop-demo.ps1`（回收 Nginx 与后端，确认 80 / 8080 均已释放）
+- 断网验证：`F:\node\node.exe deploy\verify-demo.mjs`（**须先断网**；脚本自己校验外网不可达，在线时会拒绝下结论并退出码 2）。本机仅完成在线预演 19/19，断网取证按作者决定推迟到答辩电脑执行。
+- 站点配置唯一事实源：[deploy/nginx/nginx.conf](../deploy/nginx/nginx.conf)（托管 `frontend/dist`，`/api` 与 `/uploads` 反代到 8080，history 路由回落 `index.html`）
+- 产物位置：前端 `frontend/dist`（`pnpm build`）；后端 `backend/target/travel-share-backend-0.0.1-SNAPSHOT.jar`（`backend/` 下 `.\mvnw.cmd -DskipTests package`）
+- 运行期目录：`F:\dev-tools\nginx-runtime`（`conf/` 站点配置副本、`web/` 前端产物镜像、`logs/`、`temp/`），**必须放在纯 ASCII 路径**下：
+  Nginx 1.28 的 Windows 版走 ANSI 文件 API，无法打开含非 ASCII 字符的仓库路径（本仓库路径含「—」），因此启动脚本每次同步产物到该目录再托管。
+- 后端工作目录固定为 `backend/`：上传目录 `app.upload-dir: ./uploads` 是**相对进程工作目录**的，`java -jar` 从 `backend/` 启动时落 `backend/uploads`，与 `mvnw spring-boot:run` 开发态完全一致；换目录启动会把图片写到别处。
+
+### V3 实测数据（论文可引用）
+
+| 项 | 实测值 |
+| --- | --- |
+| 后端 jar 体积 | 46,794,806 字节（44.63 MB） |
+| 后端 jar 冷启动 | 5.61 秒（`java -jar` 到 `/api/ping` 返回 200，本机含 MySQL/Redis 连接初始化） |
+| 单源入口 | `http://127.0.0.1/` 返回站点 `index.html`；`/api/ping`、`/api/home/*`、`/api/article/*` 均经 80 端口反代返回统一信封 |
+| 上传链路 | 4.2 MB 图片经 80 端口上传 → `/uploads/**` 回读 200（证明 Nginx 未按默认 1 MB 提前截断，5 MB 上限由后端承担） |
+| 缓存策略 | `/assets/*`：`Cache-Control: max-age=2592000`；`/index.html`：`Cache-Control: no-cache` |
+| history 回落 | `/article/1`、`/admin/dashboard`、不存在路径均返回 `index.html`（HTTP 200），由前端路由接管（站内 404 视图） |
+| Knife4j | `http://127.0.0.1:8080/doc.html` 直连后端 HTTP 200（生产形态下仍可用） |
+| 浏览器实测 | Chrome 156.0.8078.80 经 80 端口：游客首页四区块/列表/详情、登录 → 个人中心、管理员看板与数据分析 ECharts 均正常，控制台零 CORS 报错 |
+
 ## 磁盘与安装包
 
 - 全部装在 `F:\dev-tools`（downloads/ 安装包已清理；scripts/ 保留安装与还原脚本）
