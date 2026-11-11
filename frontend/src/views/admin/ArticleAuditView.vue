@@ -149,7 +149,7 @@ async function runAudit(row: AdminArticleCard, action: AuditAction, reason: stri
       <div>
         <h2 class="title">攻略审核工作台</h2>
         <p class="subtitle">
-          先审后发：通过后前台立即可见，下架后立即不可见。「驳回」为只读历史档案，作者修改后重新提交即离开该态。「驳回」为只读历史档案，作者修改后重新提交即离开该态。
+          先审后发：通过后前台立即可见，下架后立即不可见。「驳回」为只读历史档案，作者修改后重新提交即离开该态。
         </p>
       </div>
     </div>
