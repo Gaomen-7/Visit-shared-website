@@ -52,8 +52,28 @@ class ArticleAuditApiTest extends ArticleTestSupport {
         assertThat(adminPage("?status=1&pageSize=100").path("records").size()).isEqualTo(12);
         assertErrorEnvelope(adminGet("/api/admin/article/page?status=9", adminToken()), 400);
         assertErrorEnvelope(adminGet("/api/admin/article/page?status=0", adminToken()), 400);
-        assertErrorEnvelope(adminGet("/api/admin/article/page?status=3", adminToken()), 400);
+        // status=3（驳回）自 A1 修复起是合法筛选值，见 #adminPageFiltersByRejectedStatus。
         assertErrorEnvelope(adminGet("/api/admin/article/page?pageNum=0", adminToken()), 400);
+    }
+
+    /**
+     * A1 修复：驳回态是审核工作台可筛选的第四态（只读档案），默认列表口径不受影响。
+     */
+    @Test
+    void adminPageFiltersByRejectedStatus() throws Exception {
+        long userId = registerWithToken("auditrejected");
+        long pending = insertWithStatus2(userId, "驳回筛选-待审", PENDING, null);
+        long rejected = insertWithStatus2(userId, "驳回筛选-驳回", REJECTED, "内容不合规");
+        long off = insertWithStatus2(userId, "驳回筛选-下架", OFF, "下架原因");
+
+        List<Long> rejectedIds = adminPageIds("?status=3");
+        assertThat(rejectedIds).containsExactly(rejected);
+
+        JsonNode data = adminPage("?status=3");
+        assertThat(data.path("records").get(0).path("rejectReason").asText()).isEqualTo("内容不合规");
+
+        // 默认队列口径不变：驳回态只显式出现，不进缺省三态治理列表。
+        assertThat(adminPageIds("")).containsExactlyInAnyOrder(pending, off).doesNotContain(rejected);
     }
 
     @Test

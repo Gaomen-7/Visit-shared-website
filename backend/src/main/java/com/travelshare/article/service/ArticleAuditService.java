@@ -15,7 +15,7 @@ import com.travelshare.common.BizException;
 import com.travelshare.common.PageResult;
 
 /**
- * 后台审核侧：三态列表、内容查看、四个治理动作。
+ * 后台审核侧：四态列表（缺省为三态治理队列）、内容查看、四个治理动作。
  *
  * <p>四条管理员边（②③⑥⑦）全部经 {@link ArticleStateMachine#requireAudit} 查期望态；
  * 实际迁移由条件更新执行，affected = 0 即乐观锁拒绝。
@@ -101,13 +101,18 @@ public class ArticleAuditService {
             query.setPageSize(MAX_PAGE_SIZE);
         }
         if (query.getStatus() != null && !isAuditListStatus(query.getStatus())) {
-            throw new BizException(400, "status 只支持 1 待审 / 2 通过 / 4 下架");
+            throw new BizException(400, "status 只支持 1 待审 / 2 通过 / 3 驳回 / 4 下架");
         }
     }
 
+    /**
+     * 审核工作台可显式筛选的四态。驳回态只读：SRS §1.3 边集不含 rejected 出发的迁移，作者重投在作者侧完成。
+     *
+     * <p>缺省（不传 status）仍回落 Mapper 的 {@code IN (1, 2, 4)} 三态治理队列，草稿与驳回不进默认列表。
+     */
     private boolean isAuditListStatus(int status) {
         return status == ArticleStateMachine.PENDING || status == ArticleStateMachine.APPROVED
-                || status == ArticleStateMachine.OFF;
+                || status == ArticleStateMachine.REJECTED || status == ArticleStateMachine.OFF;
     }
 
     private String trimToNull(String value) {

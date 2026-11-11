@@ -12,7 +12,7 @@ import {
 import { articleStatusMeta } from '@/constants/article'
 import coverPlaceholder from '@/assets/cover-placeholder.svg'
 
-type AdminTab = 'pending' | 'approved' | 'off'
+type AdminTab = 'pending' | 'approved' | 'rejected' | 'off'
 
 const activeTab = ref<AdminTab>('pending')
 const records = ref<AdminArticleCard[]>([])
@@ -25,7 +25,7 @@ const drawerVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref<ArticleDetail | null>(null)
 
-const tabStatus: Record<AdminTab, number> = { pending: 1, approved: 2, off: 4 }
+const tabStatus: Record<AdminTab, number> = { pending: 1, approved: 2, rejected: 3, off: 4 }
 
 onMounted(load)
 
@@ -148,13 +148,16 @@ async function runAudit(row: AdminArticleCard, action: AuditAction, reason: stri
     <div class="toolbar">
       <div>
         <h2 class="title">攻略审核工作台</h2>
-        <p class="subtitle">先审后发：通过后前台立即可见，下架后立即不可见。</p>
+        <p class="subtitle">
+          先审后发：通过后前台立即可见，下架后立即不可见。「驳回」为只读历史档案，作者修改后重新提交即离开该态。「驳回」为只读历史档案，作者修改后重新提交即离开该态。
+        </p>
       </div>
     </div>
 
     <el-tabs v-model="activeTab" class="tabs">
       <el-tab-pane label="待审" name="pending" />
       <el-tab-pane label="通过" name="approved" />
+      <el-tab-pane label="驳回" name="rejected" />
       <el-tab-pane label="下架" name="off" />
     </el-tabs>
 
@@ -177,9 +180,20 @@ async function runAudit(row: AdminArticleCard, action: AuditAction, reason: stri
         </template>
       </el-table-column>
       <el-table-column prop="updateTime" label="更新时间" width="170" />
+      <el-table-column
+        v-if="activeTab === 'rejected'"
+        prop="rejectReason"
+        label="驳回理由"
+        min-width="200"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">{{ row.rejectReason ?? '—' }}</template>
+      </el-table-column>
       <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
           <el-button size="small" @click="openDetail(row)">查看</el-button>
+          <!-- 驳回态只读：SRS §1.3 边集无 rejected 出发的迁移，作者重投在作者侧完成。 -->
+          <span v-if="row.status === 3" class="ops-hint">已驳回，等待作者重投</span>
           <template v-if="row.status === 1">
             <el-button size="small" type="success" @click="approve(row)">通过</el-button>
             <el-button size="small" type="danger" plain @click="reject(row)">驳回</el-button>
@@ -277,6 +291,10 @@ async function runAudit(row: AdminArticleCard, action: AuditAction, reason: stri
 .pager {
   margin-top: 24px;
   justify-content: center;
+}
+.ops-hint {
+  color: #909399;
+  font-size: 12px;
 }
 .drawer-head {
   display: flex;

@@ -90,6 +90,47 @@ V3 部署演示环境的前置（站点配置与启停脚本见 `deploy/`）。�
 | Knife4j | `http://127.0.0.1:8080/doc.html` 直连后端 HTTP 200（生产形态下仍可用） |
 | 浏览器实测 | Chrome 156.0.8078.80 经 80 端口：游客首页四区块/列表/详情、登录 → 个人中心、管理员看板与数据分析 ECharts 均正常，控制台零 CORS 报错 |
 
+## Agent 运行环境（DSH 0.2.2-rc.1，2026-11-11 升级）
+
+开发过程由 DeepSeek Harness（dsh）驱动。它不是项目运行时依赖，但决定了「谁在改代码、用哪些插件与 skills」，换机 / 回退 / 答辩机部署时都要靠这一节回答「我用的是哪个版本、怎么装回来的」。2026-11-11 由 `0.2.1-rc.2` 升级到 `0.2.2-rc.1`，对话、插件、skills、配置全部保留（数据目录本就不随版本走，实际只迁移了 profile 这一层）。
+
+- 启动方式：**只能经启动器** `F:\dsh\PCL-Deepseek-Harness-Launcher.exe` 启动，不要绕过它直接敲 `dsh`（端口与 profile 由启动器决定）。启动器按 `--profile 0.2.2-rc.1 --port 10722 --no-open` 拉起，界面入口 `http://127.0.0.1:10722`
+- CLI 本体：`C:\Users\Administrator\.dsh-win\versions\0.2.2-rc.1\dsh.cmd`；私有便携 Node `C:\Users\Administrator\.dsh-win\node\node.exe`（v24.21.0 —— 与 `F:\node` 的 v24.21.0 同号但**不是同一份**，见「Node.js / npm / pnpm」一节关于 PATH 插入的说明）
+- 共享数据：`C:\Users\Administrator\.dsh\`（`sessions` / `attachments` / `storages` / `skills` / `plugins`），**跨版本共享，不随版本迁移**
+- 每版本 profile：`C:\Users\Administrator\.dsh\profiles\<版本名>\`，**目录名必须等于版本名**；真正的手工配置在 `cordis.patch.yml`，`cordis.yml` 只是组合后的空根配置
+- 插件版本豁免：`C:\Users\Administrator\.dsh\profiles\0.2.2-rc.1\compatibility.json`，共三条（这三家的 peer 范围尚未覆盖 0.2.2，上游发新版后应重新评估、能升就撤豁免）：
+  - `@deepseek-ai/dsh-toolkit@0.0.1` → `0.2.1-rc.1` / `0.2.1-rc.2` / `0.2.2-rc.1`
+  - `@anionex/dsh-vision-toolkit@0.1.49` → `0.2.2-rc.1`
+  - `dsh-workbuddy-connect@0.7.6` → `0.2.1-rc.1`
+- 回退：**旧版本 `0.2.1-rc.2` 已于 2026-11-11 删除**（`versions\0.2.1-rc.2` 694 MB + `profiles\0.2.1-rc.2` 1.6 GB，逻辑体积约 2.26 GB，实际回收 0.86 GB，原因见本节末「清理记录」）。因此**不再是「启动器切一下就回去」**，只剩重建式回退：启动器重装 `0.2.1-rc.2` → 用 `F:\dsh\DSHL\backup\dsh-0.2.1-rc.2-profile-recipe-20261111.zip`（9 个配置文件：package.json / pnpm-lock.yaml / pnpm-workspace.yaml / cordis.patch.yml / cordis.yml / compatibility.json / .npmrc / .super-code-presets.json / 一个 .bak）还原到 `profiles\0.2.1-rc.2\` → 在该目录 `pnpm install` 重装依赖。需要网络，耗时数分钟；`node_modules` 不在备份内
+- 已知告警（**升级前就存在，不影响使用**）：启动时固定刷一行 `dsh-at-file (dsh-at-file): TypeError: ctx.settings.register is not a function`。根因是 dsh 的 `ctx.settings` 已改为 `SettingsForms`（只有 describe / read / write），而 `dsh-at-file@0.7.0` 仍在调旧的 `register`；唯一损失是该插件的设置项无法注册，`@ 文件引用` 其余功能正常。**保持现状**——修它要改 `node_modules` 里的第三方代码，下次 `pnpm add` 会被覆盖
+- ⚠️ 注册表 `HKCU\Software\DSHL` 里 `HarnessSelectedVersion` 仍是旧值 `0.2.0-rc.2`，但启动器实际读的是 `HarnessSelectedEntry` / `HarnessSelectedVersionWin` / `HarnessLastProfile` / `PluginTargetProfile` 四个值，实测不影响启动。**将来若启动异常，这是第一个要复核的值**（其余 DPAPI 加密值一律不要动）
+- 排障入口：启动器日志 `F:\dsh\DSHL\Log1.txt`（最有用——启动命令、版本库、插件告警都在这里）；`C:\Users\Administrator\.dsh\logs\startup-*.log` 是 dsh 自己的分阶段日志，但最近一份（11-11 10:20）记录的是升级调试期那次**失败**启动（`4 required plugins did not activate`），不是当前实例，别拿它当下现状
+
+复核命令（任何时候想确认「我现在跑的是哪个 dsh」，输出里应含 `0.2.2-rc.1`）：
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
+  Where-Object { $_.CommandLine -match 'dsh-win' } |
+  ForEach-Object { $_.CommandLine }
+```
+
+升级流程要点（下次升级直接照做）：
+
+1. 查 npm dist-tags 的 `latest` 确认目标版本，并确认 `~/.dsh-win/versions/<目标版本>/dsh.cmd --version` 正确（没有就先让启动器装）
+2. `robocopy` 旧 profile 到 `profiles/<目标版本>`（`/E /MT:16`），再把 `package.json` 的 `name` 改掉
+3. **先在新版本上用临时端口真实启动一次**（`--no-open`），别急着改注册表
+4. 按启动日志逐个修：`skipping profile bundle` = peer 不兼容 → 有新版就 `pnpm add`，没新版写 `compatibility.json` 豁免；`required plugin failed` → 看堆栈里的插件来源路径，多半是它用了新 dsh 已移除的服务。`dsh-ops` 这类**注入型**插件挂掉时，报错会伪装成十几个其他插件失败，看第一个堆栈比看失败数量有用
+5. 反复启动，直到 0 条 skip / 0 个 failed
+6. 最后才改注册表那四个值，并提醒用户重启实例
+
+### 本次升级的清理记录（2026-11-11）
+
+- **已删除**：`C:\Users\Administrator\.dsh-win\versions\0.2.1-rc.2\`（694 MB）与 `C:\Users\Administrator\.dsh\profiles\0.2.1-rc.2\`（1.6 GB，逻辑体积合计约 2.26 GB）。**实际回收只有 0.86 GB**：`C:\` 可用空间 10.57 GB → 11.43 GB。差额原因是 pnpm 用硬链接从内容寻址仓库（`C:\Users\Administrator\AppData\Local\pnpm\store`，2.75 GB）供货——删掉 profile 里的链接并不释放 store 里那份内容。想进一步回收，只能对 store 做 `pnpm store prune`（会清掉无人引用的包，下次装依赖需重新下载），本次**未执行**
+- **备份位置**：`F:\dsh\DSHL\backup\` —— `dsh-0.2.1-rc.2-profile-recipe-20261111.zip`（89 KB，旧 profile 的九个配置文件）与 `registry-20261111.json`（改动前的注册表两个版本表原字符串，含还原说明）
+- **注册表**：`DshEntryMeta` 与 `HarnessEntryPorts` 中的 `win:ver:0.2.1-rc.2` 条目已同步删除，避免启动器列出「点了也起不来」的僵尸版本；其余键逐一保留
+- `profiles\web`、`profiles\headless`、`profiles\.dshl-trash` **不在本次删除范围**（它们不是旧版本的副本）
+
 ## 磁盘与安装包
 
 - 全部装在 `F:\dev-tools`（downloads/ 安装包已清理；scripts/ 保留安装与还原脚本）
