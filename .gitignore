@@ -23,6 +23,9 @@ pnpm-debug.log*
 .dsh-write-probe
 .scratch/.dsh-write-probe
 
+# ---- Univer 编辑容器（docx 的编辑期工作文件，交付物是 .docx 本身）----
+*.univer
+
 # ---- OS / misc ----
 .DS_Store
 Thumbs.db
