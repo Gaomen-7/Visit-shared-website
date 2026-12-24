@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
@@ -89,6 +91,20 @@ class UploadApiTest extends IntegrationTestBase {
         assertThat(first).isNotEqualTo(second);
         assertThat(Files.exists(TEST_UPLOAD_DIR.resolve(first.substring("/uploads/".length())))).isTrue();
         assertThat(Files.exists(TEST_UPLOAD_DIR.resolve(second.substring("/uploads/".length())))).isTrue();
+    }
+
+    @Test
+    void uploadedUrlLandsInYearMonthSubdirectoryAndStaysReadable() throws Exception {
+        String token = registerAndLogin("monthdiruser", "123456");
+        String expectedPrefix = "/uploads/" + YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM")) + "/";
+
+        ResponseEntity<String> upload = upload(jpegBytes(), "photo.jpg", "image/jpeg", token);
+
+        assertThat(upload.getStatusCodeValue()).isEqualTo(200);
+        String url = body(upload).path("data").path("url").asText();
+        assertThat(url).startsWith(expectedPrefix).endsWith(".jpg");
+        assertThat(Files.exists(TEST_UPLOAD_DIR.resolve(url.substring("/uploads/".length())))).isTrue();
+        assertThat(rest.exchange(url, HttpMethod.GET, null, byte[].class).getStatusCodeValue()).isEqualTo(200);
     }
 
     private ResponseEntity<String> upload(byte[] content, String filename, String contentType, String token) {

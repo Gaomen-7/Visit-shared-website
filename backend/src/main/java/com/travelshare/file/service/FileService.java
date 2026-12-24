@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +27,7 @@ public class FileService {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
     private static final long MAX_SIZE = 5L * 1024 * 1024;
+    private static final DateTimeFormatter UPLOAD_SUBDIR_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
     private final Path uploadDir;
 
@@ -53,10 +56,12 @@ public class FileService {
             throw new BizException(400, "文件内容不是有效的图片");
         }
 
+        // 按月分目录落盘（如 /uploads/202612/<uuid>.png），避免单目录文件过多；/uploads/** 静态映射递归可读。
+        String subDir = YearMonth.now().format(UPLOAD_SUBDIR_FORMATTER);
         String filename = UUID.randomUUID().toString().replace("-", "") + "." + extension;
-        Path target = uploadDir.resolve(filename);
+        Path target = uploadDir.resolve(subDir).resolve(filename);
         try {
-            Files.createDirectories(uploadDir);
+            Files.createDirectories(target.getParent());
             try (InputStream in = file.getInputStream()) {
                 Files.copy(in, target);
             }
@@ -64,7 +69,7 @@ public class FileService {
             throw new BizException(500, "图片保存失败");
         }
         // 只存相对 URL：换机器 / 换磁盘目录都不会让存量数据失效。
-        return "/uploads/" + filename;
+        return "/uploads/" + subDir + "/" + filename;
     }
 
     private String extensionOf(String originalFilename) {

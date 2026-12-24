@@ -22,7 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * 后端测试底座：真实启动的应用 + 真实 HTTP + 真 MySQL（独立库 travel_share_test）。
  *
  * <p>不启用测试事务：HTTP 请求在服务端线程执行，测试线程的 {@code @Transactional} 回滚不到它，
- * 那样写只会制造「已回滚」的错觉。这里改为每个测试前清掉注册用户，保留 admin 种子——
+ * 那样写只会制造「已回滚」的错觉。这里改为每个测试前清空全部业务表、保留 admin 种子——
  * 效果等价（测试库可反复全量重跑），且不会污染开发库。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -42,7 +42,16 @@ public abstract class IntegrationTestBase {
     protected ObjectMapper objectMapper;
 
     @BeforeEach
-    void resetRegisteredUsers() {
+    void resetDatabase() {
+        // 按引用安全顺序清空：先关联/从属表，后主表，最后清非 ADMIN 用户（admin 种子保留）。
+        jdbc.update("DELETE FROM article_tag");
+        jdbc.update("DELETE FROM like_record");
+        jdbc.update("DELETE FROM collect_record");
+        jdbc.update("DELETE FROM comment");
+        jdbc.update("DELETE FROM article");
+        jdbc.update("DELETE FROM carousel");
+        jdbc.update("DELETE FROM tag");
+        jdbc.update("DELETE FROM destination");
         jdbc.update("DELETE FROM user WHERE role <> 'ADMIN'");
         // 默认的 HttpURLConnection 在「流式 multipart + 401」时抛 HttpRetryException，换成 Apache HttpClient。
         rest.getRestTemplate().setRequestFactory(new HttpComponentsClientHttpRequestFactory());

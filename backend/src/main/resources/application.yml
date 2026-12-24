@@ -1,5 +1,9 @@
 server:
   port: 8080
+  tomcat:
+    # 超限上传（>5MB）时 Tomcat 默认只吞 2MB 就断连，客户端会看到 connection reset 而拿不到 400 响应体；
+    # 设为 -1 让 Tomcat 吞完剩余请求体，由 GlobalExceptionHandler 统一返回 400。
+    max-swallow-size: -1
 
 spring:
   application:

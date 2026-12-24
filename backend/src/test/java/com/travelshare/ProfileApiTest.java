@@ -59,6 +59,23 @@ class ProfileApiTest extends IntegrationTestBase {
     }
 
     @Test
+    void avatarMustBeNullOrUploadsRelativePath() throws Exception {
+        String token = registerAndLogin("avataruser", "123456");
+
+        assertErrorEnvelope(putJson("/api/user/profile",
+                "{\"nickname\":\"ok\",\"avatar\":\"https://evil.example/a.png\"}", token), 400);
+        assertErrorEnvelope(putJson("/api/user/profile",
+                "{\"nickname\":\"ok\",\"avatar\":\"javascript:alert(1)\"}", token), 400);
+        assertErrorEnvelope(putJson("/api/user/profile",
+                "{\"nickname\":\"ok\",\"avatar\":\"/other/x.png\"}", token), 400);
+
+        assertThat(putJson("/api/user/profile", "{\"nickname\":\"ok\",\"avatar\":\"\"}", token)
+                .getStatusCodeValue()).isEqualTo(200);
+        assertThat(putJson("/api/user/profile", "{\"nickname\":\"ok\",\"avatar\":\"/uploads/202612/x.png\"}", token)
+                .getStatusCodeValue()).isEqualTo(200);
+    }
+
+    @Test
     void usernameInBodyHasNoEffect() throws Exception {
         String token = registerAndLogin("fixedname", "123456");
 

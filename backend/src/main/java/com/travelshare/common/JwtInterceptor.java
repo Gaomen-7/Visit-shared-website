@@ -1,6 +1,7 @@
 package com.travelshare.common;
 
 import java.io.IOException;
+import java.util.regex.Pattern;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -27,6 +28,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class JwtInterceptor implements HandlerInterceptor {
 
     private static final String BEARER_PREFIX = "Bearer ";
+
+    /** 攻略详情公开路径：仅 /api/article/{纯数字 id}。 */
+    private static final Pattern ARTICLE_DETAIL_PATH = Pattern.compile("^/api/article/\\d+$");
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
@@ -92,6 +96,17 @@ public class JwtInterceptor implements HandlerInterceptor {
         return null;
     }
 
+    /**
+     * 公开档路径（HLD §4.2 权限档表 + §4.3 留白补齐）：
+     * <ul>
+     *   <li>{@code /api/ping}、{@code /api/auth/**}：任意方法；</li>
+     *   <li>{@code GET /api/destination/**}、{@code GET /api/home/**}：前台只读取数；</li>
+     *   <li>{@code GET /api/article/page} 与 {@code GET /api/article/{纯数字id}}：攻略列表与详情。
+     *       精确匹配而非前缀放行，防止后续 {@code /api/article/*} 非公开 GET 路径绕过鉴权；</li>
+     *   <li>{@code GET /api/comment}、{@code GET /api/comment/**}：评论区浏览；</li>
+     *   <li>{@code GET /api/tag/list}：前台筛选器标签选项。</li>
+     * </ul>
+     */
     private boolean isPublicPath(String path, String method) {
         if ("/api/ping".equals(path)) {
             return true;
@@ -99,12 +114,23 @@ public class JwtInterceptor implements HandlerInterceptor {
         if (path.startsWith("/api/auth/")) {
             return true;
         }
-        if (path.startsWith("/api/destination/") || path.startsWith("/api/home/")) {
+        if (!"GET".equalsIgnoreCase(method)) {
+            return false;
+        }
+        if (matchesPrefix(path, "/api/destination") || matchesPrefix(path, "/api/home")) {
             return true;
         }
-        // /api/article 读路径公开、写路径需登录；对应模块尚未实施，规则先按前缀配好。
-        return ("/api/article".equals(path) || path.startsWith("/api/article/"))
-                && "GET".equalsIgnoreCase(method);
+        if ("/api/article/page".equals(path) || ARTICLE_DETAIL_PATH.matcher(path).matches()) {
+            return true;
+        }
+        if (matchesPrefix(path, "/api/comment")) {
+            return true;
+        }
+        return "/api/tag/list".equals(path);
+    }
+
+    private boolean matchesPrefix(String path, String prefix) {
+        return prefix.equals(path) || path.startsWith(prefix + "/");
     }
 
     private boolean isAdminPath(String path) {
