@@ -49,6 +49,12 @@ public class GlobalExceptionHandler {
         return badRequest("图片大小不能超过 5MB");
     }
 
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Result<Void>> handleTypeMismatch(
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException e) {
+        return badRequest("请求参数不合法");
+    }
+
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<Result<Void>> handleUnreadable(
             org.springframework.http.converter.HttpMessageNotReadableException e) {
