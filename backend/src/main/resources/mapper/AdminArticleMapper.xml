@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.admin.mapper.AdminArticleMapper">
+
+    <!-- 后台攻略分页：五态全量、排除已逻辑删；作者 / 目的地一条 SQL 带出，标签由 Service 批量装配 -->
+    <select id="selectAdminPage" resultType="com.travelshare.admin.vo.AdminArticleListVO">
+        SELECT a.id, a.title, a.cover_img,
+               a.user_id AS author_id, u.nickname AS author_nickname,
+               a.destination_id, d.name AS destination_name,
+               a.status, a.reject_reason,
+               a.view_count, a.like_count, a.collect_count, a.comment_count,
+               a.create_time, a.update_time
+        FROM article a
+        LEFT JOIN `user` u ON u.id = a.user_id
+        LEFT JOIN destination d ON d.id = a.destination_id
+        WHERE a.deleted = 0
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        <if test="destinationId != null">
+            AND a.destination_id = #{destinationId}
+        </if>
+        <if test="keywordLike != null">
+            AND (a.title LIKE CONCAT('%', #{keywordLike}, '%') ESCAPE '!'
+                 OR a.content_text LIKE CONCAT('%', #{keywordLike}, '%') ESCAPE '!')
+        </if>
+        ORDER BY a.update_time DESC, a.id DESC
+    </select>
+
+</mapper>

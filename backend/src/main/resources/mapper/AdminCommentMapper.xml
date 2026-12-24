@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.admin.mapper.AdminCommentMapper">
+
+    <!-- 后台评论分页：仅未删评论；LEFT JOIN article 不滤 article.deleted，已删攻略仍可溯源 -->
+    <select id="selectAdminPage" resultType="com.travelshare.admin.vo.AdminCommentVO">
+        SELECT c.id, c.article_id,
+               a.title AS article_title, a.status AS article_status, a.deleted AS article_deleted,
+               c.user_id AS author_id, u.nickname AS author_nickname, u.avatar AS author_avatar,
+               c.content, c.create_time
+        FROM comment c
+        LEFT JOIN `user` u ON u.id = c.user_id
+        LEFT JOIN article a ON a.id = c.article_id
+        WHERE c.deleted = 0
+        <if test="articleId != null">
+            AND c.article_id = #{articleId}
+        </if>
+        <if test="keywordLike != null">
+            AND (c.content LIKE CONCAT('%', #{keywordLike}, '%') ESCAPE '!'
+                 OR a.title LIKE CONCAT('%', #{keywordLike}, '%') ESCAPE '!')
+        </if>
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+</mapper>
