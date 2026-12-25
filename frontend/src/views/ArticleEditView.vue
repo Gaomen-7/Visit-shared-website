@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadRequestOptions } from 'element-plus'
-import { createArticle, getArticleDetail, updateArticle } from '@/api/article'
+import { createArticle, getMyArticleDetail, updateArticle } from '@/api/article'
 import { listDestinationOptions, type DestinationOption } from '@/api/destination'
 import { listTagOptions, type TagOption } from '@/api/tag'
 import { uploadImage } from '@/api/file'
@@ -70,7 +70,8 @@ async function loadExisting() {
   forbidden.value = false
   locked.value = false
   try {
-    const detail = await getArticleDetail(editId.value)
+    // P1-1：编辑态回显走作者专属只读接口，不自增浏览量（公开详情接口会 +1）
+    const detail = await getMyArticleDetail(editId.value)
     if (auth.user && detail.authorId !== auth.user.userId) {
       forbidden.value = true
       return
@@ -93,6 +94,8 @@ async function loadExisting() {
   } catch (e) {
     if ((e as ApiError).status === 404) {
       notFound.value = true
+    } else if ((e as ApiError).status === 403) {
+      forbidden.value = true
     } else {
       showError(e)
     }

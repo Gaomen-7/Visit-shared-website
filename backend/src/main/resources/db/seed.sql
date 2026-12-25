@@ -47,8 +47,9 @@
 -- 【时间与图片说明】
 --   * 近期攻略 / 今日待审 / 今日新用户使用 NOW() 相对表达式，保证任意日期导入后「今日新增」与
 --     「最新」排序都有数据；历史数据使用固定日期形成梯度。
---   * cover_img / img_url / avatar 为示例相对 URL（/uploads/seed/...），图片文件不随仓库提交，
---     演示时可上传真实图片替换，前端缺图时展示占位图。
+--   * cover_img / img_url / avatar 为相对 URL（/uploads/seed/...），对应本地演示图包
+--     backend/uploads/seed/（36 张 JPG，随仓库提交，由 scripts/generate_seed_images.py 生成），
+--     后端启动后 /uploads/** 直接可读；演示时也可上传真实图片替换。
 -- ============================================================================
 
 SET NAMES utf8mb4;

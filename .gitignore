@@ -1,6 +1,9 @@
 # ---- Java / Maven ----
 backend/target/
-backend/uploads/
+# 运行时上传目录（按月分目录，如 uploads/202612/）一律不入库；
+# 唯 P1-1 随仓库提交的轻量演示图包 backend/uploads/seed/ 放行（36 张 JPG，约 1.4MB，clone 后直接可用）
+backend/uploads/*
+!backend/uploads/seed/
 *.class
 *.jar
 !backend/.mvn/wrapper/maven-wrapper.jar

@@ -67,6 +67,8 @@ class JwtInterceptorWhitelistTest {
         assertThat(statusOf("GET", "/api/article/123/edit")).isEqualTo(401);
         assertThat(statusOf("GET", "/api/article/page/extra")).isEqualTo(401);
         assertThat(statusOf("GET", "/api/article/123a")).isEqualTo(401);
+        // P1-1：作者编辑态专属详情属登录档，不在公开白名单内
+        assertThat(statusOf("GET", "/api/article/mine/123")).isEqualTo(401);
     }
 
     @Test

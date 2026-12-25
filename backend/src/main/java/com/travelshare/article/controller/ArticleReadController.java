@@ -45,4 +45,13 @@ public class ArticleReadController {
     public Result<ArticleDetailVO> detail(@PathVariable Long id) {
         return Result.ok(articleReadService.detail(id));
     }
+
+    /**
+     * 作者编辑态专属详情（登录档，P1-1）：仅本人可读自己的全部五态攻略，严格只读——
+     * 不自增浏览量、不改 update_time；非本人 403，不存在或已删 404。
+     */
+    @GetMapping("/mine/{id}")
+    public Result<ArticleDetailVO> mineDetail(@PathVariable Long id) {
+        return Result.ok(articleReadService.mineDetail(id));
+    }
 }

@@ -124,6 +124,27 @@ public class ArticleReadService {
         return detail;
     }
 
+    /**
+     * 作者编辑态专属详情（P1-1，登录档）：仅当前登录作者本人可读自己的全部五态攻略。
+     *
+     * <p>与 {@link #detail(Long)} 的区别：严格只读——不自增 view_count、不改 update_time，
+     * 供编辑页回显使用；非本人 403「无权限查看该攻略」，不存在或已逻辑删除 404。
+     */
+    public ArticleDetailVO mineDetail(Long id) {
+        Long currentUserId = LoginUserContext.requireUserId();
+        ArticleDetailVO detail = id == null ? null : articleReadMapper.selectDetailById(id);
+        if (detail == null) {
+            throw new BizException(404, NOT_VISIBLE_MESSAGE);
+        }
+        if (!currentUserId.equals(detail.getAuthorId())) {
+            throw new BizException(403, "无权限查看该攻略");
+        }
+        detail.setTags(loadTags(id));
+        detail.setLiked(articleReadMapper.countLikeRecord(currentUserId, id) > 0);
+        detail.setCollected(articleReadMapper.countCollectRecord(currentUserId, id) > 0);
+        return detail;
+    }
+
     private boolean resolveHot(String sort) {
         if (!StringUtils.hasText(sort) || SORT_LATEST.equals(sort.trim())) {
             return false;

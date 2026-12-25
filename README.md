@@ -34,6 +34,7 @@ $env:JAVA_HOME = "F:\dev-tools\jdk17"
 - 服务地址 `http://localhost:8080`。
 - 接口文档（Knife4j）：`http://localhost:8080/doc.html`。
 - 上传目录 `./uploads`（配置项 `app.upload-dir`），静态映射到 `/uploads/**`，只读公开访问。
+- 演示图包：`backend/uploads/seed/` 随仓库提交（36 张 JPG，共约 1.4MB），与 `seed.sql` 中全部 `/uploads/seed/*` 引用一一对应，clone 后无需额外操作即可展示封面、目的地图、轮播与头像；如需重新生成：`python scripts/generate_seed_images.py`（依赖 Pillow，Windows 中文字体取自 `C:\Windows\Fonts`）。运行时用户上传的 `uploads/20*/` 仍由 `.gitignore` 忽略。
 
 ## 3. 启动前端
 

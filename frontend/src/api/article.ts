@@ -22,6 +22,11 @@ export async function getArticleDetail(id: number): Promise<ArticleDetail> {
   return (await http.get(`/article/${id}`)) as unknown as ArticleDetail
 }
 
+/** 作者编辑态专属详情（P1-1）：仅本人五态可读，严格只读、不自增浏览量。 */
+export async function getMyArticleDetail(id: number): Promise<ArticleDetail> {
+  return (await http.get(`/article/mine/${id}`)) as unknown as ArticleDetail
+}
+
 export async function createArticle(payload: ArticleSavePayload): Promise<ArticleWriteResult> {
   return (await http.post('/article', payload)) as unknown as ArticleWriteResult
 }
