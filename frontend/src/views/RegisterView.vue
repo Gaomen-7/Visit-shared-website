@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { register } from '@/api/auth'
+import { showError } from '@/api/http'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,7 +26,7 @@ async function submit() {
     ElMessage.success('注册成功，请登录')
     await router.replace({ path: '/login', query: route.query })
   } catch (e) {
-    ElMessage.error((e as Error).message)
+    showError(e)
   } finally {
     loading.value = false
   }

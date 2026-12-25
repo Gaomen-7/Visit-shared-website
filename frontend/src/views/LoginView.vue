@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login } from '@/api/auth'
+import { showError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { resolvePostLoginPath } from '@/router/session'
 
@@ -25,7 +26,7 @@ async function submit() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
     await router.replace(resolvePostLoginPath(result.role, redirect))
   } catch (e) {
-    ElMessage.error((e as Error).message)
+    showError(e)
   } finally {
     loading.value = false
   }

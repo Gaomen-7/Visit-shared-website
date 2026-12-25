@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" role="img" aria-label="封面占位图">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8f3ff"/>
+      <stop offset="100%" stop-color="#d6e8fb"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <circle cx="500" cy="96" r="38" fill="#ffffff" opacity="0.85"/>
+  <path d="M0 400 L190 190 L300 300 L380 220 L640 400 Z" fill="#b4d3f2"/>
+  <path d="M240 400 L420 250 L640 400 Z" fill="#9cc4ea"/>
+  <text x="320" y="372" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" fill="#6b8cb0">暂无封面图</text>
+</svg>
