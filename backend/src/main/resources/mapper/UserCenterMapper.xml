@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.user.mapper.UserCenterMapper">
+
+    <!-- 我的发布（FR-USER-04 / 方案 §8.3）：本人未删攻略五态全量，update_time DESC，并列 id DESC（GDD §0.5） -->
+    <select id="selectMyArticlePage" resultType="com.travelshare.user.vo.UserArticleVO">
+        SELECT a.id, a.title, a.cover_img, a.status, a.reject_reason,
+               a.update_time, a.view_count, a.like_count, a.collect_count, a.comment_count,
+               a.destination_id, d.name AS destination_name
+        FROM article a
+        LEFT JOIN destination d ON d.id = a.destination_id AND d.deleted = 0
+        WHERE a.user_id = #{userId} AND a.deleted = 0
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        ORDER BY a.update_time DESC, a.id DESC
+    </select>
+
+    <!-- 我的点赞（FR-USER-05 / GDD §0.6）：JOIN article 仅前台可见（status=2 AND deleted=0），
+         被下架 / 驳回 / 删除的攻略在分页 SQL 内直接过滤，total 为过滤后条数 -->
+    <select id="selectMyLikePage" resultType="com.travelshare.user.vo.UserRecordVO">
+        SELECT a.id AS article_id, a.title, a.cover_img, u.nickname AS author_nickname,
+               lr.create_time AS record_time
+        FROM like_record lr
+        JOIN article a ON a.id = lr.article_id AND a.status = 2 AND a.deleted = 0
+        LEFT JOIN `user` u ON u.id = a.user_id
+        WHERE lr.user_id = #{userId}
+        ORDER BY lr.create_time DESC, lr.id DESC
+    </select>
+
+    <!-- 我的收藏（FR-USER-05 / GDD §0.6）：同点赞，JOIN article 仅前台可见 -->
+    <select id="selectMyCollectPage" resultType="com.travelshare.user.vo.UserRecordVO">
+        SELECT a.id AS article_id, a.title, a.cover_img, u.nickname AS author_nickname,
+               cr.create_time AS record_time
+        FROM collect_record cr
+        JOIN article a ON a.id = cr.article_id AND a.status = 2 AND a.deleted = 0
+        LEFT JOIN `user` u ON u.id = a.user_id
+        WHERE cr.user_id = #{userId}
+        ORDER BY cr.create_time DESC, cr.id DESC
+    </select>
+
+    <!-- 我的评论（FR-USER-05 / GDD §0.6）：评论未删（本人删 / 管理员强制删均排除）且所属攻略前台可见 -->
+    <select id="selectMyCommentPage" resultType="com.travelshare.user.vo.UserCommentVO">
+        SELECT c.id AS comment_id, c.article_id, a.title AS article_title,
+               a.cover_img AS article_cover_img, c.content, c.create_time AS comment_time
+        FROM comment c
+        JOIN article a ON a.id = c.article_id AND a.status = 2 AND a.deleted = 0
+        WHERE c.user_id = #{userId} AND c.deleted = 0
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+</mapper>
