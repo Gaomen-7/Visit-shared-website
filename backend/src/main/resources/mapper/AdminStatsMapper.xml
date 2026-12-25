@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travelshare.admin.mapper.AdminStatsMapper">
+
+    <!-- 用户总数（GDD FR-BOARD-01）：全部注册用户，排除 user.deleted = 1；不区分角色 / 启用禁用态 -->
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*) FROM `user` WHERE deleted = 0
+    </select>
+
+    <!-- 今日新增用户：按 create_time 服务端当日零点起（[当日 00:00, 次日 00:00)），同样排除已逻辑删除 -->
+    <select id="countUsersCreatedBetween" resultType="long">
+        SELECT COUNT(*) FROM `user`
+        WHERE deleted = 0 AND create_time &gt;= #{start} AND create_time &lt; #{end}
+    </select>
+
+    <!-- 攻略总数（GDD FR-BOARD-01）：未删除全状态（管道视角，五态都计） -->
+    <select id="countArticles" resultType="long">
+        SELECT COUNT(*) FROM article WHERE deleted = 0
+    </select>
+
+    <!-- 今日新增攻略：未删攻略中 create_time ∈ [当日零点, 次日零点) -->
+    <select id="countArticlesCreatedBetween" resultType="long">
+        SELECT COUNT(*) FROM article
+        WHERE deleted = 0 AND create_time &gt;= #{start} AND create_time &lt; #{end}
+    </select>
+
+    <!-- 热门攻略 TOP10（GDD FR-BOARD-01 / §0.5）：仅前台可见（status=2 AND deleted=0）；
+         最热公式 = like_count + collect_count DESC，并列 view_count DESC，再按 id DESC 破缺 -->
+    <select id="selectHotArticles" resultType="com.travelshare.admin.vo.AdminHotArticleVO">
+        SELECT a.id, a.title, a.cover_img, u.nickname AS author_nickname,
+               a.view_count, a.like_count, a.collect_count
+        FROM article a
+        LEFT JOIN `user` u ON u.id = a.user_id
+        WHERE a.status = 2 AND a.deleted = 0
+        ORDER BY (a.like_count + a.collect_count) DESC, a.view_count DESC, a.id DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>
