@@ -9,6 +9,13 @@ spring:
       # 测试启动仅加载管理员引导脚本（admin 账号），保持干净库断言；
       # 验收级演示种子 db/seed.sql 不挂入自动初始化，由 SeedSqlValidationTest 在用例内自行执行。
       data-locations: classpath:db/bootstrap.sql
+  # 测试独占 Redis database 1 + 测试前缀，绝不触碰开发库 database 0 的缓存。
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 1
+    timeout: 2s
+    connect-timeout: 2s
 
 app:
   # 测试上传目录与开发目录分离，跑完的垃圾文件不留在 ./uploads。
@@ -16,3 +23,6 @@ app:
   jwt:
     secret: travel-share-test-jwt-secret-key-for-integration-tests-2026
     expire-hours: 2
+  cache:
+    key-prefix: "travelshare:test:"
+    ttl-seconds: 300

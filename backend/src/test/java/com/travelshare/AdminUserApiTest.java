@@ -126,7 +126,7 @@ class AdminUserApiTest extends ReadApiTestSupport {
     // ------------------------------------------------------------------
 
     @Test
-    void disableBlocksLoginReenableRestoresAndInFlightTokenStaysValid() throws Exception {
+    void disableBlocksLoginRevokesInFlightTokenAndReenableRestores() throws Exception {
         String admin = adminToken();
         String alice = registerAndLogin("disalice", "123456");
         long aliceId = userIdOf("disalice");
@@ -155,8 +155,10 @@ class AdminUserApiTest extends ReadApiTestSupport {
         assertThat(postJson("/api/auth/login", "{\"username\":\"disalice\",\"password\":\"wrongpass\"}", null)
                 .getStatusCodeValue()).isEqualTo(400);
 
-        // P0 边界（GDD §0.3）：在途 token 不强制失效，仍可访问登录档接口（无 Redis / 黑名单）
-        assertThat(getWithToken("/api/user/profile", alice).getStatusCodeValue()).isEqualTo(200);
+        // P1-3（取代 P0「在途 token 仍有效」边界）：禁用落库即写 Redis 禁用标记，旧 JWT 未过期也立刻 401 踢下线
+        ResponseEntity<String> revoked = getWithToken("/api/user/profile", alice);
+        assertErrorEnvelope(revoked, 401);
+        assertThat(body(revoked).path("message").asText()).contains("禁用");
 
         // 存量内容保持：禁用用户已通过的攻略前台依旧可见
         assertThat(getWithToken("/api/article/" + articleId, null).getStatusCodeValue()).isEqualTo(200);
@@ -168,6 +170,8 @@ class AdminUserApiTest extends ReadApiTestSupport {
         assertThat(putStatus(admin, aliceId, 1).getStatusCodeValue()).isEqualTo(200);
         assertThat(userStatus(aliceId)).isEqualTo(1);
         assertLoginStatus("disalice", "123456", 200);
+        // 重新启用后清理禁用标记，原未过期 JWT 恢复正常访问
+        assertThat(getWithToken("/api/user/profile", alice).getStatusCodeValue()).isEqualTo(200);
     }
 
     // ------------------------------------------------------------------

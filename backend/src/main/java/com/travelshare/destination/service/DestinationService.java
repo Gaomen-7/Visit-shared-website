@@ -11,6 +11,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.common.PageResult;
 import com.travelshare.destination.dto.DestinationSaveRequest;
@@ -24,9 +26,17 @@ import com.travelshare.destination.vo.DestinationVO;
 public class DestinationService {
 
     private final DestinationMapper destinationMapper;
+    private final CacheService cacheService;
 
-    public DestinationService(DestinationMapper destinationMapper) {
+    public DestinationService(DestinationMapper destinationMapper, CacheService cacheService) {
         this.destinationMapper = destinationMapper;
+        this.cacheService = cacheService;
+    }
+
+    /** 目的地增/改/删后失效首页热门目的地 + 后台看板图表缓存（P1-3 写后主动失效矩阵）。 */
+    private void evictDestinationRelatedCaches() {
+        cacheService.evictAfterCommit(CacheKeys.HOME_DESTINATION_HOT, CacheKeys.ADMIN_STATS_CHARTS_7,
+                CacheKeys.ADMIN_STATS_CHARTS_30);
     }
 
     /** 目的地选项列表：sort ASC, id ASC（GDD §0.5）。 */
@@ -69,6 +79,7 @@ public class DestinationService {
         destination.setIntro(trimToNull(request.getIntro()));
         destination.setSort(request.getSort() == null ? 0 : request.getSort());
         destinationMapper.insert(destination);
+        evictDestinationRelatedCaches();
         return toVO(destination);
     }
 
@@ -83,6 +94,7 @@ public class DestinationService {
         destination.setIntro(trimToNull(request.getIntro()));
         destination.setSort(request.getSort() == null ? 0 : request.getSort());
         destinationMapper.updateById(destination);
+        evictDestinationRelatedCaches();
         return toVO(destination);
     }
 
@@ -96,6 +108,7 @@ public class DestinationService {
             throw new BizException(400, "该目的地下存在未删除攻略，请先处理");
         }
         destinationMapper.deleteById(id);
+        evictDestinationRelatedCaches();
     }
 
     private Destination requireDestination(Long id) {

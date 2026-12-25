@@ -2,7 +2,11 @@ package com.travelshare;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.BeforeEach;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -12,11 +16,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelshare.cache.CacheProperties;
 
 /**
  * 后端测试底座：真实启动的应用 + 真实 HTTP + 真 MySQL（独立库 travel_share_test）。
@@ -29,6 +35,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 public abstract class IntegrationTestBase {
 
+    private static final Logger log = LoggerFactory.getLogger(IntegrationTestBase.class);
+
     protected static final String ADMIN_USERNAME = "admin";
     protected static final String ADMIN_PASSWORD = "admin123";
 
@@ -40,6 +48,29 @@ public abstract class IntegrationTestBase {
 
     @Autowired
     protected ObjectMapper objectMapper;
+
+    @Autowired
+    protected StringRedisTemplate redisTemplate;
+
+    @Autowired
+    protected CacheProperties cacheProperties;
+
+    /**
+     * 清理测试前缀缓存（P1-3）：测试独占 Redis database 1 + travelshare:test: 前缀，
+     * 每用例前清空避免脏缓存串味——例如 SeedSqlValidationTest 直接重导 seed.sql 与各用例
+     * 直接 jdbc 改库都绕过了写接口的主动失效。
+     */
+    @BeforeEach
+    void resetRedisCache() {
+        try {
+            Set<String> keys = redisTemplate.keys(cacheProperties.getKeyPrefix() + "*");
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
+        } catch (Exception e) {
+            log.warn("清理测试 Redis 缓存失败（缓存层 fail-open，不影响数据库清理）：{}", e.getMessage());
+        }
+    }
 
     @BeforeEach
     void resetDatabase() {

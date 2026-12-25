@@ -10,6 +10,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.carousel.dto.CarouselSaveRequest;
 import com.travelshare.carousel.entity.Carousel;
 import com.travelshare.carousel.mapper.CarouselMapper;
@@ -26,15 +29,23 @@ public class CarouselService {
     private static final int STATUS_ENABLED = 1;
 
     private final CarouselMapper carouselMapper;
+    private final CacheService cacheService;
 
-    public CarouselService(CarouselMapper carouselMapper) {
+    public CarouselService(CarouselMapper carouselMapper, CacheService cacheService) {
         this.carouselMapper = carouselMapper;
+        this.cacheService = cacheService;
     }
 
     /**
      * 首页轮播：仅启用且未删除，sort ASC, id ASC；不 LIMIT、不按目标可见性过滤（方案 §8.4 定案）。
+     * P1-3：热点缓存 Cache-Aside（key=home:carousel，写后主动失效）。
      */
     public List<HomeCarouselVO> listEnabled() {
+        return cacheService.getOrLoad(CacheKeys.HOME_CAROUSEL, new TypeReference<List<HomeCarouselVO>>() {
+        }, this::loadEnabledFromDb);
+    }
+
+    private List<HomeCarouselVO> loadEnabledFromDb() {
         return carouselMapper.selectList(Wrappers.<Carousel>lambdaQuery()
                         .eq(Carousel::getStatus, STATUS_ENABLED)
                         .orderByAsc(Carousel::getSort)
@@ -63,6 +74,7 @@ public class CarouselService {
         Carousel carousel = new Carousel();
         applyRequest(carousel, request);
         carouselMapper.insert(carousel);
+        cacheService.evictAfterCommit(CacheKeys.HOME_CAROUSEL);
         return toVO(carousel);
     }
 
@@ -71,6 +83,7 @@ public class CarouselService {
         Carousel carousel = requireCarousel(id);
         applyRequest(carousel, request);
         carouselMapper.updateById(carousel);
+        cacheService.evictAfterCommit(CacheKeys.HOME_CAROUSEL);
         return toVO(carousel);
     }
 
@@ -80,12 +93,14 @@ public class CarouselService {
         Carousel carousel = requireCarousel(id);
         carousel.setStatus(status);
         carouselMapper.updateById(carousel);
+        cacheService.evictAfterCommit(CacheKeys.HOME_CAROUSEL);
     }
 
     @Transactional
     public void delete(Long id) {
         requireCarousel(id);
         carouselMapper.deleteById(id);
+        cacheService.evictAfterCommit(CacheKeys.HOME_CAROUSEL);
     }
 
     private void applyRequest(Carousel carousel, CarouselSaveRequest request) {

@@ -5,6 +5,10 @@ import { useAuthStore } from '@/stores/auth'
 
 const TOKEN_KEY = 'travel_share_token'
 
+/** 页面刷新时多个受保护请求会并发 401，禁用提示在短窗口内只弹一次。 */
+let lastDisabledToastAt = 0
+const DISABLED_TOAST_DEDUPE_MS = 2000
+
 export interface ApiError extends Error {
   /** HTTP 状态码；网络异常时为 undefined。 */
   status?: number
@@ -60,6 +64,12 @@ export function installInterceptors(client: AxiosInstance, router: Router) {
         const current = router.currentRoute.value
         if (current.path !== '/login') {
           router.replace({ path: '/login', query: { redirect: current.fullPath } })
+        }
+        // P1-3：账号被管理员禁用后旧 JWT 立即 401「账号已被禁用，请重新登录」，需弹出提示让用户知道被踢原因；
+        // 其余登录失效（Token 缺失 / 过期）保持静默跳转，不改变既有行为。
+        if (message.includes('禁用') && Date.now() - lastDisabledToastAt > DISABLED_TOAST_DEDUPE_MS) {
+          lastDisabledToastAt = Date.now()
+          ElMessage.error(message)
         }
         apiError.handled = true
       } else {

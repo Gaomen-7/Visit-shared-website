@@ -10,6 +10,7 @@ import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.travelshare.admin.mapper.AdminStatsMapper;
 import com.travelshare.admin.vo.AdminDailyCountVO;
 import com.travelshare.admin.vo.AdminHotArticleVO;
@@ -18,13 +19,16 @@ import com.travelshare.admin.vo.AdminStatsChartsVO;
 import com.travelshare.admin.vo.AdminStatsOverviewVO;
 import com.travelshare.admin.vo.AdminStatusCountVO;
 import com.travelshare.admin.vo.AdminTrendItemVO;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 
 /**
  * 后台数据看板 · 基础版总览业务（FR-BOARD-01 / SRS FR-BOARD-01）。
  *
- * <p>纯只读：全部指标由 {@link AdminStatsMapper} 的 SQL 聚合直接产出（COUNT / ORDER BY ... LIMIT），
- * 不将整表拉回内存，不写库、不引入 Redis 或汇总表（P0；方案 §十一 的四维度分析为 P1 条件增强，不在本票范围）。
+ * <p>数据由 {@link AdminStatsMapper} 的 SQL 聚合直接产出（COUNT / ORDER BY ... LIMIT），不将整表拉回内存；
+ * P1-3 起总览与 charts 走本地 Redis 热点缓存（Cache-Aside，TTL 5 分钟，写后主动失效），
+ * 缓存读写异常时自动回源 MySQL，不影响核心接口。
  * 服务端本地自然日边界：{@code [当日 00:00:00, 次日 00:00:00)}。
  */
 @Service
@@ -41,12 +45,20 @@ public class AdminStatsService {
     private static final String[] STATUS_LABELS = {"草稿", "待审", "已通过", "已驳回", "已下架"};
 
     private final AdminStatsMapper adminStatsMapper;
+    private final CacheService cacheService;
 
-    public AdminStatsService(AdminStatsMapper adminStatsMapper) {
+    public AdminStatsService(AdminStatsMapper adminStatsMapper, CacheService cacheService) {
         this.adminStatsMapper = adminStatsMapper;
+        this.cacheService = cacheService;
     }
 
+    /** 基础版总览：热点缓存 Cache-Aside（key=admin:stats:overview，用户注册 / 攻略写操作后主动失效）。 */
     public AdminStatsOverviewVO overview() {
+        return cacheService.getOrLoad(CacheKeys.ADMIN_STATS_OVERVIEW, new TypeReference<AdminStatsOverviewVO>() {
+        }, this::loadOverview);
+    }
+
+    private AdminStatsOverviewVO loadOverview() {
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
         LocalDateTime tomorrowStart = todayStart.plusDays(1);
 
@@ -65,14 +77,20 @@ public class AdminStatsService {
      * 可视化看板四维度聚合（P1-2）：days 仅允许 7 或 30（缺省 7），非法值 400（先于查库）。
      *
      * <p>纯 SQL 只读聚合 + 服务端补齐：trend 固定连续 days 天升序补 0、五态固定 5 项补 0，
-     * 与 {@link #overview()} 的今日新增与未删攻略总数严格同口径；不引入任何缓存。
+     * 与 {@link #overview()} 的今日新增与未删攻略总数严格同口径；P1-3 起按窗口走热点缓存
+     * （key=admin:stats:charts:7 / admin:stats:charts:30），days 非法值仍先于缓存与查库抛出 400。
      */
     public AdminStatsChartsVO charts(Integer days) {
         int windowDays = days == null ? DEFAULT_CHART_DAYS : days;
         if (windowDays != 7 && windowDays != 30) {
             throw new BizException(400, "days 参数不合法，仅支持 7 或 30");
         }
+        String cacheKey = windowDays == 7 ? CacheKeys.ADMIN_STATS_CHARTS_7 : CacheKeys.ADMIN_STATS_CHARTS_30;
+        return cacheService.getOrLoad(cacheKey, new TypeReference<AdminStatsChartsVO>() {
+        }, () -> loadCharts(windowDays));
+    }
 
+    private AdminStatsChartsVO loadCharts(int windowDays) {
         LocalDate today = LocalDate.now();
         LocalDate startDate = today.minusDays(windowDays - 1L);
         LocalDateTime start = startDate.atStartOfDay();

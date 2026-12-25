@@ -12,14 +12,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travelshare.account.entity.User;
 import com.travelshare.account.mapper.UserMapper;
 import com.travelshare.admin.vo.AdminUserVO;
+import com.travelshare.auth.service.DisabledAccountGuard;
 import com.travelshare.common.BizException;
 import com.travelshare.common.PageResult;
 
 /**
  * 后台用户管理（FR-ADMIN-USER-01：列表查询与启用 / 禁用）。
  *
- * <p>P0 边界（GDD §0.3）：禁用后拦截后续登录（AuthService.login 已校验 status == 1），
- * 在途 token 至多 2h 随过期失效，不引入 Redis / Token 黑名单。
+ * <p>P1-3：禁用成功落库后写 Redis 禁用标记 {@code auth:disabled:{userId}}（TTL ≥ JWT 有效期），
+ * 该用户所有在途未过期 JWT 在 JwtInterceptor 立即 401 踢下线；重新启用落库后清除标记恢复访问。
+ * 登录拦截（AuthService.login 校验 status == 1）保持不变。
  * 自保护（GDD FR-ADMIN-USER-01）：禁止对自身执行启用 / 禁用。
  */
 @Service
@@ -29,9 +31,11 @@ public class AdminUserService {
     private static final int STATUS_ENABLED = 1;
 
     private final UserMapper userMapper;
+    private final DisabledAccountGuard disabledAccountGuard;
 
-    public AdminUserService(UserMapper userMapper) {
+    public AdminUserService(UserMapper userMapper, DisabledAccountGuard disabledAccountGuard) {
         this.userMapper = userMapper;
+        this.disabledAccountGuard = disabledAccountGuard;
     }
 
     /** 用户分页：未删用户；可按 keyword（用户名 / 昵称）与 status（0/1）筛选；VO 显式白名单不含 password。 */
@@ -68,6 +72,11 @@ public class AdminUserService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, targetId)
                 .set(User::getStatus, status));
+        if (status == STATUS_DISABLED) {
+            disabledAccountGuard.markDisabledAfterCommit(targetId);
+        } else {
+            disabledAccountGuard.clearDisabledAfterCommit(targetId);
+        }
     }
 
     private AdminUserVO toVO(User user) {

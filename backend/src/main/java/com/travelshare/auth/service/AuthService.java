@@ -12,6 +12,8 @@ import com.travelshare.auth.dto.LoginRequest;
 import com.travelshare.auth.dto.RegisterRequest;
 import com.travelshare.auth.vo.LoginVO;
 import com.travelshare.auth.vo.RegisterVO;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.common.JwtUtil;
 
@@ -23,11 +25,14 @@ public class AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final CacheService cacheService;
 
-    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+            CacheService cacheService) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.cacheService = cacheService;
     }
 
     /**
@@ -56,6 +61,8 @@ public class AuthService {
             // 并发下两个同名注册会同时通过上面的查重，唯一索引在此兜底。
             throw new BizException(400, "用户名已存在");
         }
+        // P1-3：新用户注册改变后台看板用户总数 / 今日新增 / 趋势，提交后失效看板缓存
+        cacheService.evictAfterCommit(CacheKeys.ADMIN_STATS);
         return new RegisterVO(user.getId(), user.getUsername(), user.getNickname());
     }
 

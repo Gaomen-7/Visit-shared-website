@@ -21,6 +21,9 @@ const server = setupServer(
   mockHttp.get('http://localhost:3000/api/forbidden', () =>
     HttpResponse.json({ code: 403, message: '无权限执行该操作', data: null }, { status: 403 }),
   ),
+  mockHttp.get('http://localhost:3000/api/disabled', () =>
+    HttpResponse.json({ code: 401, message: '账号已被禁用，请重新登录', data: null }, { status: 401 }),
+  ),
 )
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
@@ -73,6 +76,33 @@ describe('响应 401', () => {
 
     await expect(client.get('/user/profile')).rejects.toThrow()
 
+    expect(auth.token).toBe('')
+    expect(localStorage.getItem('travel_share_token')).toBeNull()
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/login')
+    })
+    expect(router.currentRoute.value.query.redirect).toBe('/user/profile')
+  })
+})
+
+describe('响应 401 账号被禁用', () => {
+  it('弹出后端禁用提示并清登录态跳登录页', async () => {
+    localStorage.setItem('travel_share_token', 'fake-token')
+    localStorage.setItem(
+      'travel_share_user',
+      JSON.stringify({ userId: 3, username: 'muzi', nickname: '木子', avatar: null, role: 'USER' }),
+    )
+    const toast = vi.spyOn(ElMessage, 'error').mockImplementation((() => undefined) as never)
+    const { client, router } = await makeClient()
+    const auth = useAuthStore()
+
+    const err = await client.get('/disabled').catch((e) => e)
+
+    expect(err.status).toBe(401)
+    expect(err.message).toBe('账号已被禁用，请重新登录')
+    expect(err.handled).toBe(true)
+    expect(toast).toHaveBeenCalledTimes(1)
+    expect(toast).toHaveBeenCalledWith('账号已被禁用，请重新登录')
     expect(auth.token).toBe('')
     expect(localStorage.getItem('travel_share_token')).toBeNull()
     await vi.waitFor(() => {

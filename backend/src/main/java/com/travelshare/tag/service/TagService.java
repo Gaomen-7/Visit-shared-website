@@ -11,6 +11,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.common.PageResult;
 import com.travelshare.tag.dto.TagSaveRequest;
@@ -23,9 +25,16 @@ import com.travelshare.tag.vo.TagVO;
 public class TagService {
 
     private final TagMapper tagMapper;
+    private final CacheService cacheService;
 
-    public TagService(TagMapper tagMapper) {
+    public TagService(TagMapper tagMapper, CacheService cacheService) {
         this.tagMapper = tagMapper;
+        this.cacheService = cacheService;
+    }
+
+    /** 标签增/改/删后失效后台看板图表缓存（P1-3 写后主动失效矩阵）。 */
+    private void evictTagRelatedCaches() {
+        cacheService.evictAfterCommit(CacheKeys.ADMIN_STATS_CHARTS);
     }
 
     /** 标签选项列表：id ASC。 */
@@ -57,6 +66,7 @@ public class TagService {
         Tag tag = new Tag();
         tag.setName(name);
         tagMapper.insert(tag);
+        evictTagRelatedCaches();
         return toVO(tag);
     }
 
@@ -68,6 +78,7 @@ public class TagService {
 
         tag.setName(name);
         tagMapper.updateById(tag);
+        evictTagRelatedCaches();
         return toVO(tag);
     }
 
@@ -78,6 +89,7 @@ public class TagService {
     public void delete(Long id) {
         requireTag(id);
         tagMapper.deleteById(id);
+        evictTagRelatedCaches();
     }
 
     private Tag requireTag(Long id) {

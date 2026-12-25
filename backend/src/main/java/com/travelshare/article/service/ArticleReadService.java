@@ -19,6 +19,8 @@ import com.travelshare.article.vo.ArticleCardVO;
 import com.travelshare.article.vo.ArticleDetailVO;
 import com.travelshare.article.vo.ArticleListVO;
 import com.travelshare.article.vo.ArticleTagVO;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.common.LoginUser;
 import com.travelshare.common.LoginUserContext;
@@ -49,10 +51,13 @@ public class ArticleReadService {
 
     private final ArticleReadMapper articleReadMapper;
     private final DestinationMapper destinationMapper;
+    private final CacheService cacheService;
 
-    public ArticleReadService(ArticleReadMapper articleReadMapper, DestinationMapper destinationMapper) {
+    public ArticleReadService(ArticleReadMapper articleReadMapper, DestinationMapper destinationMapper,
+            CacheService cacheService) {
         this.articleReadMapper = articleReadMapper;
         this.destinationMapper = destinationMapper;
+        this.cacheService = cacheService;
     }
 
     /**
@@ -112,6 +117,8 @@ public class ArticleReadService {
             if (latest != null) {
                 detail.setViewCount(latest);
             }
+            // P1-3：浏览量变化影响首页热门排序与看板概览，主动失效对应缓存
+            cacheService.evict(CacheKeys.HOME_ARTICLE_HOT, CacheKeys.ADMIN_STATS_OVERVIEW);
         } else if (currentUserId == null || !currentUserId.equals(detail.getAuthorId())) {
             throw new BizException(404, NOT_VISIBLE_MESSAGE);
         }

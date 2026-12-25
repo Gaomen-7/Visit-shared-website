@@ -22,6 +22,7 @@ import com.travelshare.article.entity.Article;
 import com.travelshare.article.mapper.ArticleMapper;
 import com.travelshare.article.mapper.ArticleTagMapper;
 import com.travelshare.article.service.ArticleWriteService;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.destination.mapper.DestinationMapper;
 import com.travelshare.tag.mapper.TagMapper;
@@ -569,7 +570,7 @@ class ArticleWriteApiTest extends IntegrationTestBase {
         when(mockArticleMapper.selectById(100L)).thenReturn(existing);
 
         ArticleWriteService service = new ArticleWriteService(mockArticleMapper, mock(ArticleTagMapper.class),
-                mock(DestinationMapper.class), mock(TagMapper.class));
+                mock(DestinationMapper.class), mock(TagMapper.class), mock(CacheService.class));
 
         ArticleSaveRequest request = new ArticleSaveRequest();
         request.setAction("DRAFT");

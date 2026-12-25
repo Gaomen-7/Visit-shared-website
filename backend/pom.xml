@@ -66,6 +66,11 @@
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- 本地 Redis 热点缓存（P1-3：Cache-Aside + 写后失效 + 禁用账号即时踢下线），版本由 Boot 管理（Lettuce） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <!-- 仅取 BCrypt 编码器：认证仍是自定义拦截器，不启用 Spring Security 过滤链 -->
         <dependency>
             <groupId>org.springframework.security</groupId>

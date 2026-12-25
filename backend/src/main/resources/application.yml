@@ -21,6 +21,13 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+  # 本地 Redis（P1-3）：开发/演示用 database 0；测试在 application-test.yml 覆写为 database 1 + 独立前缀。
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 2s
+    connect-timeout: 2s
 
 mybatis-plus:
   configuration:
@@ -39,6 +46,10 @@ app:
     # 演示项目配置化；真实项目应从环境变量注入。
     secret: travel-share-graduation-design-jwt-secret-key-2026-change-in-production
     expire-hours: 2
+  # 热点缓存（P1-3）：统一 key 前缀 + 默认 TTL（秒）；写后主动失效 + Redis 异常 fail-open 回源 MySQL。
+  cache:
+    key-prefix: "travelshare:"
+    ttl-seconds: 300
 
 knife4j:
   enable: true

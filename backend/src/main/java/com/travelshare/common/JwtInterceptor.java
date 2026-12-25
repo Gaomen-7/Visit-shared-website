@@ -6,19 +6,21 @@ import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelshare.auth.service.DisabledAccountGuard;
 
 /**
  * 三档鉴权拦截器（HLD §4.2）：取 Token → 校验签名与有效期 → userId/role 入 ThreadLocal → 路径级角色判断。
  *
  * <p>规则：
  * <ul>
- *   <li>公开档：无 Token 放行；带有效 Token 同样填充上下文，无效 Token 按游客处理。</li>
- *   <li>登录档：无 Token / 签名错 / 已过期 → 401。</li>
+ *   <li>公开档：无 Token 放行；带有效 Token 同样填充上下文，无效 Token 按游客处理（已禁用账号按游客处理）。</li>
+ *   <li>登录档：无 Token / 签名错 / 已过期 → 401；已禁用账号的未过期 Token → 401「账号已被禁用，请重新登录」（P1-3）。</li>
  *   <li>ADMIN 档：登录档之上要求 role = ADMIN，否则 403。</li>
  * </ul>
  *
@@ -32,12 +34,23 @@ public class JwtInterceptor implements HandlerInterceptor {
     /** 攻略详情公开路径：仅 /api/article/{纯数字 id}。 */
     private static final Pattern ARTICLE_DETAIL_PATH = Pattern.compile("^/api/article/\\d+$");
 
+    private static final String DISABLED_ACCOUNT_MESSAGE = "账号已被禁用，请重新登录";
+
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    /** 禁用账号守卫（P1-3）；纯单测旧构造器传 null 时等价于不启用禁用拦截。 */
+    private final DisabledAccountGuard disabledAccountGuard;
 
-    public JwtInterceptor(JwtUtil jwtUtil, ObjectMapper objectMapper) {
+    @Autowired
+    public JwtInterceptor(JwtUtil jwtUtil, ObjectMapper objectMapper, DisabledAccountGuard disabledAccountGuard) {
         this.jwtUtil = jwtUtil;
         this.objectMapper = objectMapper;
+        this.disabledAccountGuard = disabledAccountGuard;
+    }
+
+    /** 兼容既有纯单测（白名单用例）的二参构造：不做禁用检查。 */
+    public JwtInterceptor(JwtUtil jwtUtil, ObjectMapper objectMapper) {
+        this(jwtUtil, objectMapper, null);
     }
 
     @Override
@@ -48,7 +61,8 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         if (isPublicPath(path, request.getMethod())) {
             LoginUser loginUser = tryParse(token);
-            if (loginUser != null) {
+            // 已禁用账号的旧 Token 在公开档按游客处理（不填充登录上下文，也不 401）
+            if (loginUser != null && !isDisabled(loginUser)) {
                 LoginUserContext.set(loginUser);
             }
             return true;
@@ -57,6 +71,11 @@ public class JwtInterceptor implements HandlerInterceptor {
         LoginUser loginUser = tryParse(token);
         if (loginUser == null) {
             writeError(response, 401, "未登录或登录状态已失效");
+            return false;
+        }
+        // P1-3：管理员禁用账号后旧 JWT 即时失效，未过期 token 也立即 401 踢下线
+        if (isDisabled(loginUser)) {
+            writeError(response, 401, DISABLED_ACCOUNT_MESSAGE);
             return false;
         }
         if (isAdminPath(path) && !loginUser.isAdmin()) {
@@ -75,6 +94,10 @@ public class JwtInterceptor implements HandlerInterceptor {
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
             Exception ex) {
         LoginUserContext.clear();
+    }
+
+    private boolean isDisabled(LoginUser loginUser) {
+        return disabledAccountGuard != null && disabledAccountGuard.isDisabled(loginUser.getUserId());
     }
 
     private LoginUser tryParse(String token) {

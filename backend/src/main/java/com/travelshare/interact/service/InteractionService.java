@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.travelshare.article.entity.Article;
 import com.travelshare.article.enums.ArticleStatus;
 import com.travelshare.article.mapper.ArticleMapper;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.interact.dto.ArticleCounts;
 import com.travelshare.interact.mapper.CollectRecordMapper;
@@ -32,13 +34,21 @@ public class InteractionService {
     private final LikeRecordMapper likeRecordMapper;
     private final CollectRecordMapper collectRecordMapper;
     private final InteractionCounterMapper counterMapper;
+    private final CacheService cacheService;
 
     public InteractionService(ArticleMapper articleMapper, LikeRecordMapper likeRecordMapper,
-            CollectRecordMapper collectRecordMapper, InteractionCounterMapper counterMapper) {
+            CollectRecordMapper collectRecordMapper, InteractionCounterMapper counterMapper,
+            CacheService cacheService) {
         this.articleMapper = articleMapper;
         this.likeRecordMapper = likeRecordMapper;
         this.collectRecordMapper = collectRecordMapper;
         this.counterMapper = counterMapper;
+        this.cacheService = cacheService;
+    }
+
+    /** 点赞 / 收藏计数变化影响首页热门排序与看板概览，提交后主动失效对应缓存（P1-3）。 */
+    private void evictInteractionRelatedCaches() {
+        cacheService.evictAfterCommit(CacheKeys.HOME_ARTICLE_HOT, CacheKeys.ADMIN_STATS_OVERVIEW);
     }
 
     @Transactional
@@ -53,6 +63,7 @@ public class InteractionService {
             throw new BizException(400, NOT_VISIBLE_MESSAGE);
         }
         ArticleCounts counts = counterMapper.selectCounts(articleId);
+        evictInteractionRelatedCaches();
         return new LikeStateVO(articleId, true, counts.getLikeCount());
     }
 
@@ -66,6 +77,7 @@ public class InteractionService {
             throw new BizException(400, NOT_VISIBLE_MESSAGE);
         }
         ArticleCounts counts = counterMapper.selectCounts(articleId);
+        evictInteractionRelatedCaches();
         return new LikeStateVO(articleId, false, counts.getLikeCount());
     }
 
@@ -81,6 +93,7 @@ public class InteractionService {
             throw new BizException(400, NOT_VISIBLE_MESSAGE);
         }
         ArticleCounts counts = counterMapper.selectCounts(articleId);
+        evictInteractionRelatedCaches();
         return new CollectStateVO(articleId, true, counts.getCollectCount());
     }
 
@@ -94,6 +107,7 @@ public class InteractionService {
             throw new BizException(400, NOT_VISIBLE_MESSAGE);
         }
         ArticleCounts counts = counterMapper.selectCounts(articleId);
+        evictInteractionRelatedCaches();
         return new CollectStateVO(articleId, false, counts.getCollectCount());
     }
 

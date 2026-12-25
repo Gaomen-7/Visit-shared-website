@@ -17,6 +17,8 @@ import com.travelshare.article.enums.ArticleStatus;
 import com.travelshare.article.mapper.ArticleMapper;
 import com.travelshare.article.mapper.ArticleTagMapper;
 import com.travelshare.article.vo.ArticleWriteVO;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.common.HtmlSanitizer;
 import com.travelshare.destination.entity.Destination;
@@ -58,13 +60,20 @@ public class ArticleWriteService {
     private final ArticleTagMapper articleTagMapper;
     private final DestinationMapper destinationMapper;
     private final TagMapper tagMapper;
+    private final CacheService cacheService;
 
     public ArticleWriteService(ArticleMapper articleMapper, ArticleTagMapper articleTagMapper,
-            DestinationMapper destinationMapper, TagMapper tagMapper) {
+            DestinationMapper destinationMapper, TagMapper tagMapper, CacheService cacheService) {
         this.articleMapper = articleMapper;
         this.articleTagMapper = articleTagMapper;
         this.destinationMapper = destinationMapper;
         this.tagMapper = tagMapper;
+        this.cacheService = cacheService;
+    }
+
+    /** 作者写操作（发布 / 编辑撤回 / 快捷提交 / 删除）提交后失效首页攻略与看板相关缓存（P1-3）。 */
+    private void evictArticleRelatedCaches() {
+        cacheService.evictAfterCommit(CacheKeys.ARTICLE_CONTENT);
     }
 
     /**
@@ -100,6 +109,7 @@ public class ArticleWriteService {
         if (submit) {
             transitionToPending(article.getId(), userId, ArticleStatus.DRAFT.getCode());
         }
+        evictArticleRelatedCaches();
         return loadWriteVO(article.getId());
     }
 
@@ -134,6 +144,7 @@ public class ArticleWriteService {
         if (submit) {
             transitionToPending(id, userId, ArticleStatus.DRAFT.getCode());
         }
+        evictArticleRelatedCaches();
         return loadWriteVO(id);
     }
 
@@ -158,6 +169,7 @@ public class ArticleWriteService {
 
         validateStoredForSubmit(article);
         transitionToPending(id, userId, currentStatus);
+        evictArticleRelatedCaches();
         return loadWriteVO(id);
     }
 
@@ -174,6 +186,7 @@ public class ArticleWriteService {
         if (affected == 0) {
             throw new BizException(400, CONFLICT_MESSAGE);
         }
+        evictArticleRelatedCaches();
     }
 
     // ------------------------------------------------------------------

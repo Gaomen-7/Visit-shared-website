@@ -22,6 +22,8 @@ import com.travelshare.article.mapper.ArticleMapper;
 import com.travelshare.article.mapper.ArticleReadMapper;
 import com.travelshare.article.vo.ArticleDetailVO;
 import com.travelshare.article.vo.ArticleTagVO;
+import com.travelshare.cache.CacheKeys;
+import com.travelshare.cache.CacheService;
 import com.travelshare.common.BizException;
 import com.travelshare.common.PageResult;
 
@@ -52,12 +54,19 @@ public class AdminArticleService {
     private final AdminArticleMapper adminArticleMapper;
     private final ArticleMapper articleMapper;
     private final ArticleReadMapper articleReadMapper;
+    private final CacheService cacheService;
 
     public AdminArticleService(AdminArticleMapper adminArticleMapper, ArticleMapper articleMapper,
-            ArticleReadMapper articleReadMapper) {
+            ArticleReadMapper articleReadMapper, CacheService cacheService) {
         this.adminArticleMapper = adminArticleMapper;
         this.articleMapper = articleMapper;
         this.articleReadMapper = articleReadMapper;
+        this.cacheService = cacheService;
+    }
+
+    /** 审核 / 下架 / 恢复上架提交后失效首页攻略与看板相关缓存（P1-3 写后主动失效矩阵）。 */
+    private void evictArticleRelatedCaches() {
+        cacheService.evictAfterCommit(CacheKeys.ARTICLE_CONTENT);
     }
 
     /** 后台攻略分页：五态全量未删，status 限定 0–4；关键词只匹配 title + content_text；标签批量装配。 */
@@ -104,6 +113,7 @@ public class AdminArticleService {
             if (affected == 0) {
                 throw new BizException(400, CONFLICT_MESSAGE);
             }
+            evictArticleRelatedCaches();
             return;
         }
         String reason = normalizeReason(request.getRejectReason(), "驳回理由");
@@ -112,6 +122,7 @@ public class AdminArticleService {
         if (affected == 0) {
             throw new BizException(400, CONFLICT_MESSAGE);
         }
+        evictArticleRelatedCaches();
     }
 
     /** 违规下架（边 ⑥）：仅 APPROVED → OFF_SHELF；下架原因必填并写入 reject_reason（覆盖旧值）。 */
@@ -124,6 +135,7 @@ public class AdminArticleService {
         if (affected == 0) {
             throw new BizException(400, CONFLICT_MESSAGE);
         }
+        evictArticleRelatedCaches();
     }
 
     /** 恢复上架（边 ⑦）：仅 OFF_SHELF → APPROVED；不改写 reject_reason（保留历史下架原因留痕）。 */
@@ -135,6 +147,7 @@ public class AdminArticleService {
         if (affected == 0) {
             throw new BizException(400, CONFLICT_MESSAGE);
         }
+        evictArticleRelatedCaches();
     }
 
     // ------------------------------------------------------------------
