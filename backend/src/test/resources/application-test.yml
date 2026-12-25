@@ -6,7 +6,9 @@ spring:
     init:
       mode: always
       schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/seed.sql
+      # 测试启动仅加载管理员引导脚本（admin 账号），保持干净库断言；
+      # 验收级演示种子 db/seed.sql 不挂入自动初始化，由 SeedSqlValidationTest 在用例内自行执行。
+      data-locations: classpath:db/bootstrap.sql
 
 app:
   # 测试上传目录与开发目录分离，跑完的垃圾文件不留在 ./uploads。

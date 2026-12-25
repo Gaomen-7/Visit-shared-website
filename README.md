@@ -17,9 +17,10 @@ Spring Boot 2.7 + Vue 3 的旅游攻略分享网站。当前已交付「认证�
 & 'F:\dev-tools\mysql-8.0\bin\mysql.exe' -h 127.0.0.1 -P 3307 -uroot -pTravel@2026 travel_share -e "source src/main/resources/db/seed.sql"
 ```
 
-- `schema.sql`：建 `user` 表（`username` 唯一索引，大小写不敏感由排序规则保证）。
-- `seed.sql`：预置管理员 `admin` / `admin123`（口令为 BCrypt 密文）。
-- 测试库 `travel_share_test` 由测试启动时自动创建，并执行**同一份**脚本，不会污染开发库。
+- `schema.sql`：建 P0 全部 9 张表（`username` 唯一索引，大小写不敏感由排序规则保证）。
+- `bootstrap.sql`：运行时引导种子，仅预置管理员 `admin` / `admin123`（BCrypt 密文）；测试库启动时自动加载这一份。
+- `seed.sql`：验收级演示种子（覆盖 9 张表：7 个演示账号含 1 个禁用号、8 个目的地、10 个标签、19 篇五态攻略、点赞 / 收藏 / 一级评论与 4 条轮播），不挂 Spring 自动初始化，需按上面命令手动导入开发库 `travel_share`；脚本开头会 `TRUNCATE` 9 张表，可重复执行。顶部注释含全部账号的用户名 / 明文密码 / 角色 / 状态对照表。
+- 测试库 `travel_share_test` 由测试启动时自动创建并执行 `schema.sql` + `bootstrap.sql`，不会污染开发库；`seed.sql` 由 `SeedSqlValidationTest` 在用例内自行执行并在结束后还原干净库。
 
 ## 2. 启动后端
 
