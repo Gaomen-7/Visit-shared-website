@@ -36,4 +36,53 @@
         LIMIT #{limit}
     </select>
 
+    <!-- 近 N 天新增用户趋势（P1-2）：与 overview.todayUserCount 同口径（未删用户、服务端本地自然日） -->
+    <select id="selectUserDailyCounts" resultType="com.travelshare.admin.vo.AdminDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date, COUNT(*) AS `count`
+        FROM `user`
+        WHERE deleted = 0 AND create_time &gt;= #{start} AND create_time &lt; #{end}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <!-- 近 N 天新增攻略趋势（P1-2）：与 overview.todayArticleCount 同口径（未删全状态） -->
+    <select id="selectArticleDailyCounts" resultType="com.travelshare.admin.vo.AdminDailyCountVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date, COUNT(*) AS `count`
+        FROM article
+        WHERE deleted = 0 AND create_time &gt;= #{start} AND create_time &lt; #{end}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <!-- 攻略五态分布（P1-2）：未删全状态按 status 分组，缺失态由 Service 补 0 -->
+    <select id="selectArticleStatusCounts" resultType="com.travelshare.admin.vo.AdminStatusCountVO">
+        SELECT status, COUNT(*) AS `count`
+        FROM article
+        WHERE deleted = 0
+        GROUP BY status
+    </select>
+
+    <!-- 热门目的地 TOP（P1-2）：未删目的地 + 公开攻略（INNER JOIN 仅保留 articleCount > 0），id ASC 破缺 -->
+    <select id="selectDestinationRank" resultType="com.travelshare.admin.vo.AdminRankItemVO">
+        SELECT d.id, d.name, COUNT(a.id) AS article_count
+        FROM destination d
+        INNER JOIN article a ON a.destination_id = d.id AND a.status = 2 AND a.deleted = 0
+        WHERE d.deleted = 0
+        GROUP BY d.id, d.name
+        ORDER BY article_count DESC, d.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 热门标签 TOP10（P1-2）：未删标签 + 公开攻略关联 article_tag 记录，id ASC 破缺 -->
+    <select id="selectTagRank" resultType="com.travelshare.admin.vo.AdminRankItemVO">
+        SELECT tg.id, tg.name, COUNT(atg.article_id) AS article_count
+        FROM tag tg
+        INNER JOIN article_tag atg ON atg.tag_id = tg.id
+        INNER JOIN article a ON a.id = atg.article_id AND a.status = 2 AND a.deleted = 0
+        WHERE tg.deleted = 0
+        GROUP BY tg.id, tg.name
+        ORDER BY article_count DESC, tg.id ASC
+        LIMIT #{limit}
+    </select>
+
 </mapper>

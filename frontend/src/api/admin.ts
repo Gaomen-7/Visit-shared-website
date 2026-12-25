@@ -25,6 +25,35 @@ export async function getStatsOverview(): Promise<AdminStatsOverview> {
   return (await http.get('/admin/stats/overview')) as unknown as AdminStatsOverview
 }
 
+export interface AdminTrendPoint {
+  date: string
+  userCount: number
+  articleCount: number
+}
+
+export interface AdminStatusCount {
+  status: number
+  label: string
+  count: number
+}
+
+export interface AdminRankItem {
+  id: number
+  name: string
+  articleCount: number
+}
+
+export interface AdminStatsCharts {
+  trend: AdminTrendPoint[]
+  articleStatusDistribution: AdminStatusCount[]
+  destinationRank: AdminRankItem[]
+  tagRank: AdminRankItem[]
+}
+
+export async function getStatsCharts(days: 7 | 30): Promise<AdminStatsCharts> {
+  return (await http.get('/admin/stats/charts', { params: { days } })) as unknown as AdminStatsCharts
+}
+
 // ---------- 攻略审核 ----------
 
 export interface AdminArticleItem {
